@@ -87,8 +87,8 @@ function Privacy() {
                 <a href="#contact">contact us</a> to request deletion.
             </p>
             <p>
-                We clear expired sign-in codes daily. We also clear chat viewing records older than 14 days and unused
-                uploads older than seven days.
+                We clear expired sign-in codes daily. We also clear members’ chat viewing records older than 14 days and
+                unused uploads older than seven days.
             </p>
             <p>
                 Deleting your account removes your profile, passkeys, posts, replies, likes and follows from Hense. Your
