@@ -23,5 +23,5 @@ for i in {1..60}; do
   if docker exec "$container" pg_isready -h 127.0.0.1 -U hense >/dev/null; then break; fi
   sleep 1
 done
-docker exec -i "$container" pg_restore --exit-on-error --single-transaction -U hense -d hense < "$file"
+docker exec -i "$container" pg_restore --no-privileges --exit-on-error --single-transaction -U hense -d hense < "$file"
 docker exec "$container" psql -U hense -v ON_ERROR_STOP=1 -c 'SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname=current_schema(); SELECT id FROM posts LIMIT 0; SELECT id FROM media LIMIT 0; SELECT identity FROM users LIMIT 0;'

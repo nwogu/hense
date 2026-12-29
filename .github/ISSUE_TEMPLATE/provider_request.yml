@@ -20,6 +20,6 @@ body:
     - type: textarea
       id: expected
       attributes:
-          label: What should Hense import?
+          label: Which share links should Hense accept?
       validations:
           required: true

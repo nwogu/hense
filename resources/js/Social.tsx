@@ -17,6 +17,9 @@ type SocialState = {
     busy: Record<string, boolean>;
     error: (msg: string) => void;
 };
+function focusContinuation(link: HTMLAnchorElement | null) {
+    link?.focus();
+}
 const Social = createContext<SocialState>(null!);
 export function Community({
     children,
@@ -69,27 +72,45 @@ export function Community({
         sessionStorage.removeItem('hense.intent');
         const pending = JSON.parse(value);
         if (pending.action === 'following') router.get('/following');
-        else resume(pending);
+        else if (
+            pending.action === 'like' ||
+            pending.action === 'follow' ||
+            (pending.action === 'chat' && /^[a-f0-9-]{36}$/.test(pending.id))
+        )
+            resume(pending);
     }, [member]);
     return (
         <Social.Provider value={{ follows, follow, member, join, login, request, busy, error }}>
             {children}
             {intent && (
                 <div className="socialError row">
-                    <button
-                        className="accent"
-                        onClick={async () => {
-                            try {
-                                await request(intent.action, { ...intent, enabled: true });
-                                location.reload();
-                            } catch (e) {
-                                error((e as Error).message);
-                            }
-                            resume(undefined);
-                        }}
-                    >
-                        {intent.action === 'like' ? 'Like this post' : 'Follow @' + intent.handle}
-                    </button>
+                    {intent.action === 'chat' ? (
+                        <a
+                            className="accent"
+                            ref={focusContinuation}
+                            href={'/original/' + intent.id}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => resume(undefined)}
+                        >
+                            Open chat ↗
+                        </a>
+                    ) : (
+                        <button
+                            className="accent"
+                            onClick={async () => {
+                                try {
+                                    await request(intent.action, { ...intent, enabled: true });
+                                    location.reload();
+                                } catch (e) {
+                                    error((e as Error).message);
+                                }
+                                resume(undefined);
+                            }}
+                        >
+                            {intent.action === 'like' ? 'Like this post' : 'Follow @' + intent.handle}
+                        </button>
+                    )}
                     <button aria-label="Cancel" onClick={() => resume(undefined)}>
                         <Icon name="x" />
                     </button>
@@ -104,10 +125,17 @@ export function Community({
         </Social.Provider>
     );
 }
-export function SignInToRead({ children }: { children: string }) {
+export function SignInToRead({ id, children }: { id: string; children: ReactNode }) {
     const { login } = useContext(Social);
     return (
-        <button className="outside" onClick={login}>
+        <button
+            className="chat"
+            onClick={(e) => {
+                e.currentTarget.focus({ preventScroll: true });
+                sessionStorage.setItem('hense.intent', JSON.stringify({ action: 'chat', id }));
+                login();
+            }}
+        >
             {children}
         </button>
     );

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 //go:embed providers.json
@@ -55,9 +57,9 @@ var privateParams string
 
 var privateParam = regexp.MustCompile("(?i)" + strings.TrimSpace(privateParams))
 
-// Only the public path goes to the inspector. Preserve the submitted bytes for the member redirect.
+// Deduplicate by provider path. Keep the submitted URL for the member redirect.
 func publicSource(link string) string {
-	if len(link) > 4096 || strings.ContainsAny(link, " \t\n\r") {
+	if len(link) > 4096 || strings.IndexFunc(link, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
 		return ""
 	}
 	base := link
@@ -65,7 +67,7 @@ func publicSource(link string) string {
 		base = link[:i]
 	}
 	suffix, err := url.QueryUnescape(link[len(base):])
-	if err != nil || privateParam.MatchString(suffix) {
+	if err != nil || !utf8.ValidString(suffix) || privateParam.MatchString(suffix) {
 		return ""
 	}
 	base = strings.TrimSuffix(base, "/")

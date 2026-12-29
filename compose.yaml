@@ -22,34 +22,6 @@ services:
   mail:
     image: axllent/mailpit:v1.34.0
     ports: ["127.0.0.1:8027:8025"]
-  outbound:
-    image: node:24-alpine
-    user: node
-    networks: [isolated, outside]
-    command: ["node", "/srv/scripts/outbound.mjs"]
-    volumes:
-      - ./scripts/outbound.mjs:/srv/scripts/outbound.mjs:ro
-      - ./reader/providers.json:/srv/reader/providers.json:ro
-    mem_limit: 96m
-  inspector:
-    security_opt: ["seccomp=./scripts/chromium.json"]
-    environment:
-      IMPORT_PROXY: http://outbound:3128
-    depends_on: [outbound]
-    cpus: 2
-    pids_limit: 350
-    image: mcr.microsoft.com/playwright:v1.66.1-noble
-    user: pwuser
-    init: true
-    working_dir: /srv
-    command: ["xvfb-run", "-a", "node", "scripts/inspector.mjs"]
-    volumes:
-      - ./scripts:/srv/scripts:ro
-      - ./reader/providers.json:/srv/reader/providers.json:ro
-      - ./node_modules/playwright:/srv/node_modules/playwright:ro
-      - ./node_modules/playwright-core:/srv/node_modules/playwright-core:ro
-    networks: [isolated]
-    mem_limit: 1g
   media:
     image: hense-runtime:local
     user: node
@@ -67,10 +39,10 @@ services:
   web:
     image: hense-runtime:local
     build: .
-    networks: [default, isolated, uploads]
-    user: node
+    networks: [default, uploads]
+    user: "${HENSE_LOCAL_USER:-node}"
     working_dir: /srv
-    command: ["sh","-ec","./app migrate --force; ./app schedule:work & exec ./app serve --host 0.0.0.0 --port 8097"]
+    command: ["sh","-ec","./app migrate --force; ./app chats:clear-legacy; ./app schedule:work & exec ./app serve --host 0.0.0.0 --port 8097"]
     ports: ["127.0.0.1:${HENSE_PORT:-8097}:8097"]
     volumes:
       - ./.local/app:/srv/app:ro
@@ -97,5 +69,3 @@ volumes:
   hense-data:
 networks:
   uploads: {internal: true}
-  isolated: {internal: true}
-  outside: {}

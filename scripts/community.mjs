@@ -12,7 +12,7 @@ export async function testSocial(p, browser) {
         ).trim();
     const source = 'https://example.test/' + tag;
     const id = sql(
-        `BEGIN;INSERT INTO sources(url) VALUES ('${source}');INSERT INTO users(name,handle,email,bio) VALUES('River','river${tag}','${tag}@example.test','Making small tools with AI');INSERT INTO posts(owner,source_url,description,preview) SELECT identity,'${source}','A new reader','[]' FROM users WHERE handle='river${tag}' RETURNING id;COMMIT;`,
+        `BEGIN;INSERT INTO sources(url) VALUES ('${source}');INSERT INTO users(name,handle,email,bio) VALUES('River','river${tag}','${tag}@example.test','Making small tools with AI');INSERT INTO posts(owner,source_url,description) SELECT identity,'${source}','A new reader' FROM users WHERE handle='river${tag}' RETURNING id;COMMIT;`,
     );
     const url = 'http://localhost:8097/p/' + id;
     const btn = (name) => p.getByRole('button', { name, exact: true }).first();

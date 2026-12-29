@@ -7,7 +7,6 @@ import { Avatar, Tools, type Profile } from '../Actions';
 import { Link, router, useRemember, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 
-type Message = { role: 'user' | 'assistant'; text: string; attachment: boolean };
 export type Post = Profile & {
     demo?: boolean;
     likes: number;
@@ -26,7 +25,6 @@ export type Post = Profile & {
     available: boolean;
     source: string;
     description: string;
-    messages: Message[];
 };
 const tools = ['ChatGPT', 'Claude', 'Codex', 'Gemini', 'Grok', 'Perplexity', 'v0'];
 type Props = {
@@ -115,7 +113,7 @@ function Card({ post, detail, remove }: { post: Post; detail: boolean; remove: (
                         detail ||
                         e.defaultPrevented ||
                         window.getSelection()?.toString() ||
-                        (e.target as Element).closest('a,button,video,dialog,input,summary,.reading,.person')
+                        (e.target as Element).closest('a,button,video,dialog,input,summary,.person')
                     )
                         return;
                     if (e.ctrlKey || e.metaKey) window.open(href, '_blank', 'noopener');
@@ -162,7 +160,7 @@ function Card({ post, detail, remove }: { post: Post; detail: boolean; remove: (
                     ) : (
                         <img className="thumb" alt={post.alt} src={'/media/' + post.media} />
                     ))}
-                <Conversation card={!detail} post={post} />
+                <Conversation post={post} />
                 <div className="actions">
                     <Like post={post} />
                     <button
@@ -224,9 +222,7 @@ function Card({ post, detail, remove }: { post: Post; detail: boolean; remove: (
                                     @{post.handle} · {post.provider}
                                 </small>
                             </div>
-                            {(post.description || post.messages[0]?.text) && (
-                                <p>{post.description || post.messages[0]?.text}</p>
-                            )}
+                            {post.description && <p>{post.description}</p>}
                         </div>
                         <a
                             className="soft"

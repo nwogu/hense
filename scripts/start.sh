@@ -9,9 +9,12 @@ case "$arch" in
   *) echo "Unsupported local architecture $arch"; exit 1 ;;
 esac
 mkdir -p .local storage/uploads
+# Linux bind mounts retain the developer's UID, which can differ from node's.
+if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
+    export HENSE_LOCAL_USER="$(id -u):$(id -g)"
+fi
 docker compose build web
 docker compose up -d mail
-docker compose up -d --force-recreate inspector
 GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -o .local/app .
 GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -o .local/media ./cmd/media
 docker compose up -d --force-recreate media

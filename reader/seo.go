@@ -1,7 +1,6 @@
 package reader
 
 import (
-	"encoding/json"
 	"encoding/xml"
 	"net/url"
 	"strings"
@@ -39,17 +38,6 @@ func shareHead(r *web.Request, profile *Account, posts []Post, tool string) {
 		h = postCard(p).metadata(p.ID)
 		published := p.published.UTC().Format(time.RFC3339)
 		h.Meta["article:published_time"] = published
-		// With no caption, use only the opening prompt already visible to guests.
-		if strings.TrimSpace(p.Description) == "" && p.Available {
-			var msgs []struct{ Role, Text string }
-			if json.Unmarshal(p.Messages, &msgs) == nil && len(msgs) > 0 && msgs[0].Role == "user" {
-				opening := short(strings.SplitN(msgs[0].Text, "\n\n", 3)[0], 180)
-				if opening != "" {
-					h.Title = short(opening, 66) + " · @" + p.Handle + " on Hense"
-					h.Description = opening
-				}
-			}
-		}
 		if strings.TrimSpace(p.Description) != "" {
 			h.Schemas = []head.Schema{schema{"@type": "SocialMediaPosting", "url": site + "/p/" + p.ID, "author": person(p.Name, p.Handle), "datePublished": published, "text": p.Description}}
 		}

@@ -68,7 +68,7 @@ func TestDeleteAccount(t *testing.T) {
 	other, post, reply, file := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	exec(`INSERT INTO users(identity,revision,email,name) VALUES($1,$2,'test@example.test','A'),($3,gen_random_uuid(),'other@example.test','B')`, a.ID, a.Revision, other)
 	exec(`INSERT INTO sources(url) VALUES('demo:Test')`)
-	exec(`INSERT INTO posts(owner,id,source_url,description,preview) VALUES($1,$2,'demo:Test','B','[]'),($3,gen_random_uuid(),'demo:Test','A','[]')`, other, post, a.ID)
+	exec(`INSERT INTO posts(owner,id,source_url,description) VALUES($1,$2,'demo:Test','B' ),($3,gen_random_uuid(),'demo:Test','A' )`, other, post, a.ID)
 	exec(`INSERT INTO replies(id,author,post,body) VALUES($1,$2,$3,'my reply')`, reply, a.ID, post)
 	exec(`INSERT INTO replies(id,parent,author,post,body) VALUES(gen_random_uuid(),$1,$2,$3,'keep this')`, reply, other, post)
 	exec(`INSERT INTO replies(id,author,post,body) SELECT gen_random_uuid(),$2,id,'thread' FROM posts WHERE owner=$1`, a.ID, other)
@@ -78,7 +78,7 @@ func TestDeleteAccount(t *testing.T) {
  (gen_random_uuid(),$2,$3,'nested survivor',$6)`, ancestor, other, post, middle, a.ID, leaf)
 	exec(`INSERT INTO media(id,owner,ext) VALUES($1,$2,'jpg')`, file, a.ID)
 	exec(`INSERT INTO passkeys(account,id,credential) VALUES($1,'example','{}')`, a.ID)
-	exec(`INSERT INTO previews(owner,url,messages) VALUES($1,'test','[]')`, a.ID)
+
 	exec(`INSERT INTO challenges(session_id,purpose,payload) VALUES('s','register',jsonb_build_object('ID',$1::text))`, a.ID)
 	exec(`INSERT INTO codes(email,session_id,digest,purpose) VALUES('test@example.test','s','x','recover')`)
 	exec(`INSERT INTO follows VALUES($1,$2)`, other, a.ID)
@@ -94,7 +94,7 @@ func TestDeleteAccount(t *testing.T) {
 	if err := deleteAccount(ctx, a); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"media", "likes", "follows", "previews", "codes", "challenges", "passkeys"} {
+	for _, table := range []string{"media", "likes", "follows", "codes", "challenges", "passkeys"} {
 		var n int
 		if err := d.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil || n != 0 {
 			t.Errorf("%s: %d %v", table, n, err)

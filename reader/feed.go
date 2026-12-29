@@ -37,13 +37,12 @@ type Post struct {
 	Handle      string          `json:"handle"`
 	Description string          `json:"description"`
 	Source      string          `json:"source"`
-	Messages    json.RawMessage `json:"messages"`
 	Date        string          `json:"date"`
 }
 
-// Withhold unavailable imports in the query, including in search and Inertia props.
+// Resolve the provider locally. Never serialize the raw source URL.
 const feed = `SELECT p.published_at,p.id,coalesce(u.handle,p.handle),p.description,coalesce(u.profile_id::text,''),s.available,
-CASE WHEN s.available THEN p.preview ELSE '[]'::jsonb END,
+
 to_char(p.published_at AT TIME ZONE 'UTC','Mon DD'),coalesce(u.name,''),coalesce(u.avatar,''),p.media_id,coalesce(m.ext!='jpg',false),p.alt,p.models,coalesce(p.owner::text=$4,false),coalesce(u.bio,''),
 (SELECT count(*) FROM likes WHERE post=p.id),(SELECT count(*) FROM visible_replies(nullif($4,'')::uuid,p.id)),
 EXISTS(SELECT FROM likes WHERE post=p.id AND member=nullif($4,'')::uuid),
@@ -51,9 +50,7 @@ EXISTS(SELECT FROM follows WHERE target=p.owner AND member=nullif($4,'')::uuid),
 FROM visible_posts(nullif($4,'')::uuid) p JOIN sources s ON s.url=p.source_url
 LEFT JOIN users u ON p.owner=u.identity LEFT JOIN media m ON m.id::text=p.media_id
 WHERE ($9='' OR s.url ~ $9) AND ($3='' OR coalesce(u.handle,p.handle)=$3) AND ($1='' OR p.id::text=$1) AND
-($2='' OR ($8<>'' AND s.url ~ $8) OR strpos(lower(coalesce(u.name,'')||' '||coalesce(u.handle,p.handle)||' '||p.description),lower($2))>0 OR
-(s.available AND EXISTS (SELECT FROM jsonb_array_elements(p.preview) msg
- WHERE msg->>'role'='user' AND strpos(lower(msg->>'text'),lower($2))>0)))
+($2='' OR ($8<>'' AND s.url ~ $8) OR strpos(lower(coalesce(u.name,'')||' '||coalesce(u.handle,p.handle)||' '||p.description),lower($2))>0)
 AND ($7<>'/following' OR EXISTS(SELECT FROM follows WHERE target=p.owner AND member=nullif($4,'')::uuid))
 AND ($7<>'/likes' OR EXISTS(SELECT FROM likes WHERE post=p.id AND member=nullif($4,'')::uuid))
 AND ($5::timestamptz IS NULL OR (p.published_at,p.id)<($5,$6::uuid)) ORDER BY p.published_at DESC,p.id DESC LIMIT $10`
@@ -137,7 +134,7 @@ func Show(r *web.Request) *web.Response {
 	posts := []Post{}
 	for rows.Next() {
 		var p Post
-		if err := rows.Scan(&p.published, &p.ID, &p.Handle, &p.Description, &p.PublicID, &p.Available, &p.Messages, &p.Date, &p.Name, &p.Avatar, &p.Media, &p.Video, &p.Alt, &p.Models, &p.Owner, &p.Bio, &p.Likes, &p.Replies, &p.Liked, &p.Following, &p.Provider); err != nil {
+		if err := rows.Scan(&p.published, &p.ID, &p.Handle, &p.Description, &p.PublicID, &p.Available, &p.Date, &p.Name, &p.Avatar, &p.Media, &p.Video, &p.Alt, &p.Models, &p.Owner, &p.Bio, &p.Likes, &p.Replies, &p.Liked, &p.Following, &p.Provider); err != nil {
 			log.Print(err)
 			return web.Abort(500)
 		}
@@ -185,10 +182,15 @@ func Original(r *web.Request) *web.Response {
 	if me == nil {
 		return web.Abort(401)
 	}
+	var other bool
 	var dest, source string
-	err := db.From(r).QueryRowContext(r, `SELECT coalesce(p.original_url,s.url),s.url FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, me.ID, r.PathValue("id")).Scan(&dest, &source)
+	err := db.From(r).QueryRowContext(r, `SELECT coalesce(p.original_url,s.url),s.url,p.owner IS DISTINCT FROM $1::uuid FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, me.ID, r.PathValue("id")).Scan(&dest, &source, &other)
 	if clean := publicSource(dest); err != nil || clean == "" || clean != publicSource(source) {
 		return web.Abort(404)
+	}
+	if other && r.Method == "GET" && r.Header.Get("Sec-Purpose") == "" && r.Header.Get("Purpose") == "" {
+		// Count active members once per day without storing which chat they opened.
+		_, _ = db.From(r).ExecContext(r, "INSERT INTO reads(member) VALUES($1) ON CONFLICT DO NOTHING", me.ID)
 	}
 	return web.Redirect(dest).WithHeader("Cache-Control", "private, no-store").WithHeader("Referrer-Policy", "no-referrer")
 }

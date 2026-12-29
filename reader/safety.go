@@ -2,28 +2,12 @@ package reader
 
 import (
 	"context"
-	"github.com/google/uuid"
+
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 	"strings"
 )
-
-func recordRead(r *web.Request, a *Account, f Form) *web.Response {
-	if uuid.Validate(f.ID) != nil {
-		return web.Abort(400)
-	}
-	query := `INSERT INTO guest_reads(day) SELECT current_date FROM visible_posts(NULL) p JOIN sources s ON p.source_url=s.url WHERE s.available AND p.id=$1 AND $2='' ON CONFLICT(day) DO UPDATE SET opens=guest_reads.opens+1`
-	owner := ""
-	if a != nil {
-		owner = a.ID
-		query = `INSERT INTO reads(member) SELECT $2::uuid FROM visible_posts($2) p JOIN sources s ON p.source_url=s.url WHERE s.available AND p.id=$1 AND p.owner IS DISTINCT FROM $2::uuid ON CONFLICT DO NOTHING`
-	}
-	if _, e := db.From(r).ExecContext(r, query, f.ID, owner); e != nil {
-		return problem(e)
-	}
-	return web.JSON(M{})
-}
 
 func safety(r *web.Request, a *Account, action string, f Form) *web.Response {
 	d := db.From(r)

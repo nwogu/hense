@@ -4,16 +4,13 @@ services:
     ports: !reset []
   mail:
     profiles: [local-only]
-  outbound:
-    restart: unless-stopped
-  inspector:
-    restart: unless-stopped
   ssr:
     restart: unless-stopped
   media:
     restart: unless-stopped
     image: hense-runtime:production
   web:
+    user: node
     image: hense-runtime:production
     restart: unless-stopped
     volumes:

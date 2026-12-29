@@ -132,3 +132,9 @@ func originalURL(ctx context.Context) error {
 	_, err := db.From(ctx).ExecContext(ctx, "ALTER TABLE posts ADD COLUMN original_url text")
 	return err
 }
+
+// Keep the empty legacy schema until the previous release can no longer be rolled back.
+func chatLinks(ctx context.Context) error {
+	_, err := db.From(ctx).ExecContext(ctx, "ALTER TABLE posts ALTER COLUMN preview SET DEFAULT '[]'::jsonb")
+	return err
+}

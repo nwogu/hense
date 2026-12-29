@@ -12,7 +12,7 @@
         "types:check": "tsc --noEmit",
         "check": "vp check",
         "check:fix": "vp check --fix",
-        "test": "node --test scripts/*.test.mjs && node scripts/smoke.mjs && node scripts/visibility.mjs && node scripts/paging.mjs && node scripts/history.mjs && node scripts/join.mjs",
+        "test": "node scripts/smoke.mjs && node scripts/visibility.mjs && node scripts/paging.mjs && node scripts/history.mjs && node scripts/join.mjs",
         "test:db": "sh scripts/test-db.sh"
     },
     "dependencies": {

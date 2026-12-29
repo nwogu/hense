@@ -43,6 +43,7 @@ func Options() laravel.Options {
 		},
 		Views:      resources.Views,
 		Migrations: migrations.All,
+		Commands:   []laravel.Command{reader.ClearLegacyChats{}},
 		Schedule:   reader.Schedule,
 		Drivers:    []db.Driver{postgres.Driver},
 	}

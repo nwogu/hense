@@ -2,91 +2,56 @@
     {
         "name": "ChatGPT",
         "icon": "openai",
-        "pattern": "chatgpt[.]com/share/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}",
-        "hosts": ["cdn.oaistatic.com", "persistent.oaistatic.com"]
+        "pattern": "chatgpt[.]com/share/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"
     },
     {
         "name": "Gemini",
         "icon": "gemini-color",
-        "pattern": "(share[.]gemini[.]google/[A-Za-z0-9_-]{6,80}|gemini[.]google[.]com/share/[a-zA-Z0-9_-]{8,80}|g[.]co/gemini/share/[a-zA-Z0-9_-]{6,80})",
-        "hosts": [
-            "gemini.google.com",
-            "gemini.gstatic.com",
-            "www.gstatic.com",
-            "waa-pa.clients6.google.com",
-            "linkshortener.pa.clients6.google.com"
-        ],
-        "user": "user-query .query-text, [data-testid=user-prompt-content]",
-        "assistant": "response-container message-content, [data-model-response-turn-id] [data-inline-copy-host]"
+        "pattern": "(share[.]gemini[.]google/[A-Za-z0-9_-]{6,80}|gemini[.]google[.]com/share/[a-zA-Z0-9_-]{8,80}|g[.]co/gemini/share/[a-zA-Z0-9_-]{6,80})"
     },
     {
         "name": "Claude",
         "icon": "claude-color",
-        "pattern": "claude[.]ai/share/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}",
-        "hosts": ["assets-proxy.anthropic.com"]
+        "pattern": "claude[.]ai/share/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"
     },
     {
         "name": "Grok",
         "icon": "grok",
-        "pattern": "grok[.]com/share/[A-Za-z0-9_-]{12,150}",
-        "hosts": ["cdn.grok.com"],
-        "user": "[data-testid=user-message]",
-        "assistant": "[data-testid=assistant-message]"
+        "pattern": "grok[.]com/share/[A-Za-z0-9_-]{12,150}"
     },
     {
         "name": "Perplexity",
         "icon": "perplexity-color",
-        "pattern": "www[.]perplexity[.]ai/(search|session)/[A-Za-z0-9_.-]{12,300}",
-        "hosts": ["pplx-next-static-public.perplexity.ai", "r2cdn.perplexity.ai"],
-        "user": "[class~='group/user-bubble'] [data-renderer=lm]",
-        "assistant": "[data-workflow-items] [data-renderer=lm]"
+        "pattern": "www[.]perplexity[.]ai/(search|session)/[A-Za-z0-9_.-]{12,300}"
     },
     {
         "name": "v0",
         "icon": "v0",
-        "pattern": "v0[.](app|dev)/([A-Za-z0-9_-]+/)?chat/[A-Za-z0-9_-]{6,240}",
-        "hosts": ["v0.app"],
-        "user": "[data-testid=message].user-message",
-        "assistant": "[data-testid=message].bot-message"
+        "pattern": "v0[.](app|dev)/([A-Za-z0-9_-]+/)?chat/[A-Za-z0-9_-]{6,240}"
     },
     {
         "name": "Codex",
         "icon": "codex-color",
-        "pattern": "chatgpt[.]com/s/cx_[a-f0-9]{32}([?]no_universal_links=1)?",
-        "hosts": ["cdn.oaistatic.com", "persistent.oaistatic.com"],
-        "user": "[data-turn-transcript] [data-user-message-bubble]",
-        "assistant": "[data-turn-transcript] [data-local-conversation-final-assistant]"
+        "pattern": "chatgpt[.]com/s/cx_[a-f0-9]{32}([?]no_universal_links=1)?"
     },
     {
         "name": "Cursor",
         "icon": "cursor",
-        "pattern": "cursor[.]com/s/[A-Za-z0-9_-]{5,200}",
-        "hosts": ["www.cursor.com"],
-        "user": "[data-testid=user-message], [data-message-role=user]",
-        "assistant": "[data-testid=assistant-message], [data-message-role=assistant]"
+        "pattern": "cursor[.]com/s/[A-Za-z0-9_-]{5,200}"
     },
     {
         "name": "Lovable",
         "icon": "lovable-color",
-        "pattern": "lovable[.]dev/projects/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}",
-        "hosts": [],
-        "user": "[data-testid=user-message], [data-message-role=user]",
-        "assistant": "[data-testid=assistant-message], [data-message-role=assistant]"
+        "pattern": "lovable[.]dev/projects/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"
     },
     {
         "name": "Replit",
         "icon": "replit-color",
-        "pattern": "replit[.]com/@[A-Za-z0-9_-]{1,60}/[A-Za-z0-9_-]{1,120}",
-        "hosts": ["replit-cdn.com"],
-        "user": "[data-testid=user-message], [data-message-role=user]",
-        "assistant": "[data-testid=assistant-message], [data-message-role=assistant]"
+        "pattern": "replit[.]com/@[A-Za-z0-9_-]{1,60}/[A-Za-z0-9_-]{1,120}"
     },
     {
         "name": "Bolt",
         "icon": "",
-        "pattern": "bolt[.]new/~/[a-zA-Z0-9_-]{5,100}",
-        "hosts": [],
-        "user": "[data-testid=user-message], [data-message-role=user]",
-        "assistant": "[data-testid=assistant-message], [data-message-role=assistant]"
+        "pattern": "bolt[.]new/~/[a-zA-Z0-9_-]{5,100}"
     }
 ]
