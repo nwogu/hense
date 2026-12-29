@@ -4,135 +4,214 @@ function Privacy() {
     return (
         <>
             <p>
-                Hense is a public network for sharing what you do with AI. You can browse without an account. Search
-                engines and people outside Hense can see public posts, profiles, replies, attachments and chat previews.
+                You can browse Hense without an account. When you share a post, anyone can read it, including a preview
+                of your AI conversation if one is available.
             </p>
-            <h2>What happens to a shared chat?</h2>
+            <h2>What can other people see?</h2>
             <p>
-                When you paste a link, Hense checks the conversation with the provider. A successful check temporarily
-                stores the link and up to four text messages, even if you discard the draft. The preview expires after
-                30 minutes and is cleared during daily cleanup. Publishing saves a separate copy with your post.
-                Signed-in members can open the original, including any parts missing from the preview. Anyone who
-                already has the public link may be able to open it directly.
+                Profiles, posts, replies, photos, videos and chat previews are public. They can appear in search results
+                and people can copy or share them outside Hense.
             </p>
             <p>
-                The preview is a snapshot. Editing or unsharing the original doesn’t update or erase our copy. If we
-                confirm a chat is unavailable, we hide the preview and link but keep the post. Delete the post on Hense
-                to remove it here. Other people and search engines may still have copies.
+                Your account email stays private. We show the number of likes, but keep the list of people who liked a
+                post private. We don’t display follower counts.
             </p>
-            <h2>Accounts and activity</h2>
+            <h2>What happens when you share a chat?</h2>
             <p>
-                We use your email for verification and account recovery. We store public passkey credentials, not your
-                fingerprint, face scan or private key. Your email isn’t on your profile.
-            </p>
-            <p>
-                We use your profile, posts, uploads, replies, likes, follows and blocks to provide the service. People
-                can see like totals. Hense doesn’t publish a list of people who liked a post or display follower counts.
+                While you prepare a post, we check your link with the AI service and temporarily save the link and a
+                preview of up to four messages.
             </p>
             <p>
-                We count guest preview opens by day. For members we record days when you open someone else’s preview. We
-                use these records, posts and replies to measure activity. Administrators can review account information.
-                Moderators can review reports and take action.
-            </p>
-            <h2>Why we process data</h2>
-            <p>
-                We use account and content data to provide the service you request. We rely on our legitimate interests
-                in measuring use, securing accounts and preventing abuse for activity counts, request limits and
-                moderation. We may also keep records to meet legal obligations.
-            </p>
-            <h2>Storage and service providers</h2>
-            <p>
-                We use session cookies to keep you signed in and protect requests. Your browser can store unfinished
-                posts and replies in the current tab. Security checks use network addresses and email-based limits.
+                Once you publish, the preview stays with your post. Signed-in members can follow the link to the full
+                chat. Anyone who has the public link may also open it directly, including parts that don’t appear on
+                Hense.
             </p>
             <p>
-                Hetzner hosts Hense and stores files and backups. Cloudflare handles web traffic, including IP
-                addresses. Resend delivers account emails. Cloudflare forwards messages you send to our contact address
-                to Gmail. When we check a link, the linked service receives a request from Hense. Opening the original
-                takes you to that service, where its privacy policy applies.
+                <strong>The preview stays public even if you delete or stop sharing the original chat.</strong> The link
+                may stop working. To remove the preview from Hense, delete your post. Copies elsewhere may remain.
             </p>
-            <h2>How long we keep data</h2>
+            <h2>What information do we collect?</h2>
             <p>
-                We keep your account and published content until you delete them or we remove them. Daily cleanup clears
-                expired verification records, member preview activity older than 14 days and unused uploads older than
-                seven days. File removal is retried if storage is unavailable.
+                To create an account, you need an email address for verification and recovery. We use a passkey to
+                verify it’s you when you sign in. Hense never receives your fingerprint or face scan.
             </p>
             <p>
-                When you delete your account, your profile, passkeys, posts, replies, likes and follows are removed from
-                the live service. We queue uploads for deletion. Limited moderation records can remain for
-                accountability. Encrypted backups can contain deleted data until they rotate out.
+                We store the profile details and content you share, along with your likes, follows, blocks and reports.
+                We also receive information when someone mentions you, shares a conversation about you or reports your
+                account. If you email us, we receive your address and message.
             </p>
-            <h2>Your choices</h2>
             <p>
-                Use Edit profile to correct your details or delete your account. You can also ask to access, correct,
-                export, restrict or erase your data, or object to processing. You can complain to your local data
-                protection authority. We may need to verify your identity before responding.
+                We count how often guests open previews. For members, we record the days you open someone else’s preview
+                or follow their link to the full chat. This record doesn’t identify the chat. We use these figures,
+                posts and replies to measure activity.
+            </p>
+            <p>
+                We use your IP address and email to prevent abuse. Essential cookies keep you signed in and protect your
+                account. Your browser can keep unfinished posts and replies until you close the tab.
+            </p>
+            <h2>Why are we allowed to use this information?</h2>
+            <p>
+                We use account details, content and social activity to provide the service you sign up for under our{' '}
+                <a href="/terms">Terms of Use</a>. For example, we use your follows to show posts from people you
+                follow.
+            </p>
+            <p>
+                We have a legitimate interest in measuring use, protecting accounts, reviewing reports and answering
+                enquiries. We also use or share information when the law requires it, for example to comply with a
+                binding court order.
+            </p>
+            <h2>Who has access?</h2>
+            <p>
+                Administrators can review account details and moderators can review reports. Hetzner hosts Hense and
+                stores files and backups. Cloudflare handles website traffic and helps protect Hense. Resend delivers
+                account emails. Cloudflare and Google’s Gmail handle email you send us.
+            </p>
+            <p>
+                Some providers may process information outside the European Economic Area, including in the US.
+                Depending on the provider, safeguards may include an EU decision recognising adequate protection or
+                contract terms approved by the European Commission. <a href="#contact">Contact us</a> for details or a
+                copy of the applicable safeguards.
+            </p>
+            <p>
+                The AI service receives a request from Hense when we check a link. If you open the original chat, you
+                visit that service directly and its privacy policy applies.
+            </p>
+            <h2>How long do we keep information?</h2>
+            <p>
+                Draft previews expire after 30 minutes and can refresh while you write. We clear expired previews daily,
+                even if you discard your draft. Published previews don’t expire.
+            </p>
+            <p>
+                We keep your account and posts until they’re deleted. Hiding a post or suspending an account doesn’t
+                delete its content. We may keep it to review reports and appeals. If you can’t access your account,{' '}
+                <a href="#contact">contact us</a> to request deletion.
+            </p>
+            <p>
+                We clear expired sign-in codes daily. We also clear members’ chat viewing records older than 14 days and
+                unused uploads older than seven days.
+            </p>
+            <p>
+                Deleting your account removes your profile, passkeys, posts, replies, likes and follows from Hense. Your
+                files stop being available while we finish deleting them. Encrypted backups may retain deleted
+                information for about six months.
+            </p>
+            <p>
+                We may keep limited records of moderation decisions after deletion so we can review past actions. We
+                keep correspondence as needed to handle your enquiry or any related dispute.
+            </p>
+            <h2>Your rights</h2>
+            <p>
+                Use Edit profile to update your details or delete your account. You can also{' '}
+                <a href="#contact">email us</a> to ask for a copy of your information, correct it, have it erased, limit
+                its use or transfer it to another service. We may need to confirm your identity.
+            </p>
+            <p>
+                <strong>You can object to uses based on our legitimate interests.</strong> Tell us how the use affects
+                you so we can review your request. You can also complain to your local data protection authority.
             </p>
         </>
     );
 }
+
 function Terms() {
     return (
         <>
             <p>
-                Hense lets you publish the work you do with AI alongside the conversation that helped you do it. By
-                creating an account, you agree to these terms.
+                Hense is a place to share what you do with AI and the conversations behind it. By creating an account,
+                you agree to these terms. Our <a href="/privacy">Privacy Policy</a> explains how we use your
+                information.
             </p>
             <h2>Your account</h2>
             <p>
-                Use an email you control and keep your email and passkeys secure. Don’t impersonate anyone or access
-                another person’s account.
+                Use an email address you control. Keep your email, verification codes and passkeys secure. Don’t
+                impersonate anyone or use another person’s account.
             </p>
-            <h2>Before you post</h2>
+            <h2>Sharing AI conversations</h2>
             <p>
-                Share only material you have the right to publish. Check the entire conversation, links and attachments
-                for passwords, private information and confidential work. Get permission before sharing someone else’s
-                private details. Follow the terms of the AI service you used.
+                Each post needs a public link to an AI conversation. Anyone can see your post, attachments and a preview
+                of up to four messages when available. Signed-in members can follow the link while the original chat is
+                public.
             </p>
             <p>
-                Hense stores a public preview of up to four messages and links members to the full shared conversation.
-                A public preview may be indexed or copied. Changing the original doesn’t change the saved preview.
+                Check the entire chat and any attachments before posting. Remove passwords, confidential work and
+                personal details you don’t have permission to share. Only publish material you have the right to share
+                and follow the AI service’s terms.
             </p>
-            <h2>Your content</h2>
             <p>
-                You keep the rights you have in your content. You give Hense a non-exclusive, worldwide, royalty-free
-                licence to store, format and display it to operate the service, including public previews when someone
-                shares a post. This permission ends when the content is deleted, except for copies needed for backup
-                rotation or legal obligations.
+                People and search engines may copy what you publish. Editing or unsharing the original chat won’t change
+                the preview saved on Hense.
+            </p>
+            <h2>Who owns your content?</h2>
+            <p>
+                You keep the rights you have in your content. You give Hense permission to store, format and display it
+                worldwide to run the service, including showing previews when people share posts. You can still publish
+                it elsewhere. We don’t pay royalties for this use.
+            </p>
+            <p>
+                This permission ends when the content is deleted, except for copies kept temporarily in backups or
+                required by law.
             </p>
             <h2>Community rules</h2>
             <p>
-                Don’t harass people, publish illegal or exploitative material, infringe others’ rights, spam, deceive
-                people or distribute malicious links. Don’t interfere with the service or try to bypass its protections.
+                Don’t harass, exploit or deceive people. Don’t post illegal content, violate anyone’s rights, send spam
+                or share malicious links. Don’t disrupt Hense or try to get around its security measures.
+            </p>
+            <h2>Reports, removals and suspensions</h2>
+            <p>
+                Use the menu on a post or profile to report a problem or block someone. You can also{' '}
+                <a href="#contact">email us</a> without an account. To report illegal content, send the exact link and
+                explain why you think it’s illegal. Confirm that your report is accurate and complete to the best of
+                your knowledge.
             </p>
             <p>
-                Use the options on a post or profile to report abuse. We may remove content or suspend accounts for
-                violations. Contact us if you think we made a mistake or need to report a rights violation.
+                Include your name and email unless you’re reporting suspected child sexual abuse or exploitation,
+                including grooming. Send links only, never copies of abusive material.
             </p>
-            <h2>AI and external links</h2>
             <p>
-                AI answers can be inaccurate. Check important information before relying on it. External conversations
-                and apps are controlled by their providers and may change or disappear.
+                We check links when you prepare and publish a post. We limit repeated requests to prevent abuse.
+                Moderators review reports and may remove posts or suspend accounts that break these rules. If you think
+                we made a mistake, email us with the post link or account handle and explain why you’d like us to review
+                the decision.
+            </p>
+            <h2>AI answers and outside services</h2>
+            <p>
+                AI can make mistakes. Check important information before acting on it. Other providers control the chats
+                and apps you open through external links. They may change or remove them at any time.
+            </p>
+            <h2>Our responsibilities</h2>
+            <p>
+                We can’t guarantee that Hense will always be available or that every post is accurate. Nothing in these
+                terms limits your rights as a consumer or excludes any responsibility we have under applicable law.
             </p>
             <h2>Leaving Hense</h2>
             <p>
-                You can delete posts from their options menu or delete your account in Edit profile. Deleting a post
-                also deletes the discussion below it. To remove an original chat, use the provider’s sharing controls.
+                Delete a post from its menu to remove it and the discussion below it. To delete your account, go to Edit
+                profile and confirm with your passkey. To stop sharing the original chat, remove its public link at the
+                AI service as well.
+            </p>
+            <h2>Changes to these terms</h2>
+            <p>
+                We may update these terms as Hense or the law changes. We’ll post the latest version here, tell you
+                about significant changes and ask for your agreement when required.
             </p>
         </>
     );
 }
+
 export default function Policy({ title, privacy, operator, contact }: Props) {
     return (
-        <div className="policy">
+        <div className="policy" role="main">
             <a href="/">
                 <img src="/Hense-A.svg" alt="Hense home" />
             </a>
             <h1>{title}</h1>
+            <p>
+                Last updated <time dateTime="2026-12-29">29 December 2026</time>
+            </p>
             {privacy ? <Privacy /> : <Terms />}
             <h2 id="contact">Contact</h2>
             <p>
-                {operator} operates Hense{privacy ? ' and is responsible for your personal data' : ''}. Contact{' '}
+                {operator} operates Hense{privacy ? ' and is responsible for your personal data' : ''}. Email{' '}
                 <a href={'mailto:' + contact}>{contact}</a>. Never send passkeys or verification codes.
             </p>
             <footer>

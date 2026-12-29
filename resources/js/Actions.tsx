@@ -773,8 +773,8 @@ export function Tools({
                     </>
                 ) : null}
                 <small>
-                    Check the full chat for private details. Hense saves up to four messages as a public preview.
-                    Members can open the full chat.
+                    Check the full chat for private details. Members can open it. Up to four messages stay public on
+                    Hense even if you stop sharing the original.
                 </small>
                 <div className="posttools">
                     {!media ? (

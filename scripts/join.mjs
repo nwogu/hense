@@ -46,7 +46,8 @@ async function checkCounter(field, limit, shot) {
     await field.press('x');
     assert.equal((await field.inputValue()).length, limit);
     await field.fill('');
-    assert.equal(await counter.count(), 0);
+    await counter.waitFor({ state: 'detached' });
+    assert.equal(await field.inputValue(), '');
 }
 async function checkPasskeyChanges() {
     // Age only this temporary account's local session. Don't wait ten minutes in CI.
@@ -161,7 +162,20 @@ async function verify() {
         const res = await p.request.get('http://localhost:8097/' + path);
         assert.equal(res.status(), 200);
         const html = await res.text();
-        assert.ok(html.includes('<h1>' + title + '</h1>') && html.includes('mailto:'));
+        assert.ok(html.includes('<h1>' + title + '</h1>'));
+        assert.match(html, /<time datetime="\d{4}-\d{2}-\d{2}">/i);
+        assert.ok(html.includes('id="contact"') && html.includes('href="mailto:'));
+        assert.ok(html.includes(path === 'privacy' ? 'href="/terms"' : 'href="/privacy"'));
+        assert.ok(html.includes('up to four messages'));
+        if (path === 'privacy') {
+            const [sharing, retention] = html.split('<h2>How long do we keep information?</h2>');
+            assert.ok(sharing.includes('The preview stays public'));
+            assert.ok(!sharing.includes('30 minutes'));
+            assert.ok(retention.split('<h2>')[0].includes('Draft previews expire after 30 minutes'));
+            assert.ok(retention.includes('Your rights'));
+        } else {
+            assert.ok(html.includes('Community rules'));
+        }
     }
     await input('Email address', email);
     await click('Send code');
@@ -195,7 +209,7 @@ try {
     assert.equal(p.url(), original);
     console.log('New account returned to reply with draft intact');
     await click('New post');
-    await p.getByText(/Check the full chat for private details/).waitFor();
+    await p.getByText(/Check the full chat for private details.*even if you stop sharing the original/).waitFor();
     const field = p.locator('dialog input[type=url]');
     const link = 'https://cursor.com/s/abc123?view=a%2Bb&lang=en#turn-3';
     await field.fill(link + '?access_%74oken=private');

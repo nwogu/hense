@@ -23,7 +23,7 @@ The composer keeps a draft for the current account in this browser tab until pub
 
 ## Social features
 
-Guests can read inline previews and open replies. The full chat action opens sign-in. Hense omits the original URL from feed data and checks the session and source availability again at /original/{id}. The provider still controls access for people who already have the public URL. Sign in to like, reply or follow a member. Open Likes to revisit your own liked posts. The public view exposes only the total number of likes. Following shows posts from accounts you follow. There are no public follow counts. The local CLI author is not an account and cannot be followed.
+Guests can read inline previews and open replies. The full chat action opens sign-in. Hense omits the original URL from feed data and checks the session and local visibility at /original/{id} without contacting the provider. The provider still controls access for people who already have the public URL. Sign in to like, reply or follow a member. Open Likes to revisit your own liked posts. The public view exposes only the total number of likes. Following shows posts from accounts you follow. There are no public follow counts. The local CLI author is not an account and cannot be followed.
 
 Hover or focus an author to see their profile card, or tap on mobile. Click Replies in the feed to expand the thread. On a post page replies start open. Selecting a deep reply highlights its parent. Click the parent reference to go back to it. Drafts are stored per tab. Sending after sign-in requires another explicit submit.
 
