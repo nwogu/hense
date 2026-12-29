@@ -18,8 +18,8 @@ function Privacy() {
             </p>
             <h2>What happens when you share a chat?</h2>
             <p>
-                When you paste a link, we check it with the AI service. If the check succeeds, we temporarily store the
-                link and a preview of up to four messages for your draft. We check the link again when you publish.
+                While you prepare a post, we check your link with the AI service and temporarily save the link and a
+                preview of up to four messages.
             </p>
             <p>
                 Once you publish, the preview stays with your post. Signed-in members can follow the link to the full
@@ -32,8 +32,8 @@ function Privacy() {
             </p>
             <h2>What information do we collect?</h2>
             <p>
-                To create an account, you need an email address for verification and recovery. We save the public part
-                of your passkey to check sign-ins. Your fingerprint or face scan stays on your device.
+                To create an account, you need an email address for verification and recovery. We use a passkey to
+                verify it’s you when you sign in. Hense never receives your fingerprint or face scan.
             </p>
             <p>
                 We store the profile details and content you share, along with your likes, follows, blocks and reports.
@@ -78,9 +78,8 @@ function Privacy() {
             </p>
             <h2>How long do we keep information?</h2>
             <p>
-                Draft previews expire after 30 minutes. If you’re still writing, Hense may check the link again to
-                refresh the preview. We remove expired previews once a day, including those from discarded drafts.
-                Published previews have no time limit.
+                Draft previews expire after 30 minutes and can refresh while you write. We clear expired previews daily,
+                even if you discard your draft. Published previews don’t expire.
             </p>
             <p>
                 We keep your account and posts until they’re deleted. Hiding a post or suspending an account doesn’t
@@ -88,8 +87,8 @@ function Privacy() {
                 <a href="#contact">contact us</a> to request deletion.
             </p>
             <p>
-                Each day we remove expired sign-in codes, member activity records for chat views older than 14 days and
-                unused uploads older than seven days.
+                We clear expired sign-in codes daily. We also clear chat viewing records older than 14 days and unused
+                uploads older than seven days.
             </p>
             <p>
                 Deleting your account removes your profile, passkeys, posts, replies, likes and follows from Hense. Your
@@ -160,10 +159,13 @@ function Terms() {
             <h2>Reports, removals and suspensions</h2>
             <p>
                 Use the menu on a post or profile to report a problem or block someone. You can also{' '}
-                <a href="#contact">email us</a> without an account. To report illegal content, include the exact link,
-                why you believe it’s illegal and a statement that your report is accurate and complete to the best of
-                your knowledge. Include your name and email unless you’re reporting suspected child sexual abuse or
-                exploitation, including grooming. Send links only, never copies of abusive material.
+                <a href="#contact">email us</a> without an account. To report illegal content, send the exact link and
+                explain why you think it’s illegal. Confirm that your report is accurate and complete to the best of
+                your knowledge.
+            </p>
+            <p>
+                Include your name and email unless you’re reporting suspected child sexual abuse or exploitation,
+                including grooming. Send links only, never copies of abusive material.
             </p>
             <p>
                 We check links when you prepare and publish a post. We limit repeated requests to prevent abuse.
