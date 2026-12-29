@@ -79,6 +79,8 @@ services:
     environment:
       APP_ENV: local
       APP_NAME: Hense
+      HENSE_OPERATOR: ${HENSE_OPERATOR:-Hense Test}
+      HENSE_CONTACT: ${HENSE_CONTACT:-privacy@example.test}
       APP_KEY: ${APP_KEY:?Run sh setup.sh}
       APP_URL: http://localhost:${HENSE_PORT:-8097}
       DATABASE_URL: postgres://hense:${DB_PASSWORD}@db:5432/hense?sslmode=disable

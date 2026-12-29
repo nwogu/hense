@@ -23,7 +23,8 @@ const first = await add();
 p.setDefaultTimeout(10000);
 p.on('pageerror', (e) => console.log(e.message));
 p.on('response', async (r) => {
-    if (r.request().method() === 'POST') console.log(r.url(), r.status(), r.ok() ? '' : (await r.text()).slice(0, 125));
+    if (r.request().method() === 'POST')
+        console.log(r.url(), r.status(), r.ok() ? '' : (await r.text().catch(() => '')).slice(0, 125));
 });
 const stamp = randomUUID().replaceAll('-', '').slice(0, 14),
     handle = 'qatest' + stamp,
@@ -151,6 +152,17 @@ async function checkPasskeyChanges() {
     console.log('Inline verification, cancellation, add, remove, last-key protection and sign-in passed');
 }
 async function verify() {
+    for (const [path, title] of [
+        ['terms', 'Terms of Use'],
+        ['privacy', 'Privacy Policy'],
+    ]) {
+        const link = p.locator('dialog[open] a[href="/' + path + '"]');
+        assert.equal(await link.getAttribute('target'), '_blank');
+        const res = await p.request.get('http://localhost:8097/' + path);
+        assert.equal(res.status(), 200);
+        const html = await res.text();
+        assert.ok(html.includes('<h1>' + title + '</h1>') && html.includes('mailto:'));
+    }
     await input('Email address', email);
     await click('Send code');
     await p.getByText('Open local inbox', { exact: false }).waitFor();
@@ -183,6 +195,7 @@ try {
     assert.equal(p.url(), original);
     console.log('New account returned to reply with draft intact');
     await click('New post');
+    await p.getByText(/Check the full chat for private details/).waitFor();
     const field = p.locator('dialog input[type=url]');
     const link = 'https://cursor.com/s/abc123?view=a%2Bb&lang=en#turn-3';
     await field.fill(link + '?access_%74oken=private');
@@ -208,6 +221,39 @@ try {
     await p.keyboard.press('Escape');
     await checkPasskeyChanges();
     await reviewUI(p, handle);
+    await p.goto('http://localhost:8097/u/' + handle, { waitUntil: 'networkidle' });
+    await click('Edit profile');
+    await click('Delete account');
+    await click('Cancel');
+    await click('Delete account');
+    await p.evaluate(() => {
+        const credentials = navigator.credentials;
+        credentials.get = async () => {
+            delete credentials.get;
+            throw new DOMException('Cancelled', 'NotAllowedError');
+        };
+    });
+    await click('Permanently delete account');
+    await p.getByText(/Verification didn’t finish/).waitFor();
+    const post = (action) =>
+        p.evaluate(async (a) => {
+            const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
+            const r = await fetch('/auth/' + a, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: '{}',
+            });
+            await r.text();
+            return r.status;
+        }, action);
+    assert.equal(await post('keys'), 200);
+    assert.equal(await post('reverify'), 422);
+    assert.equal(await post('delete-account'), 422);
+    await click('Permanently delete account');
+    await p.waitForURL('http://localhost:8097/');
+    assert.equal((await p.request.get('http://localhost:8097/u/' + handle)).status(), 404);
+    assert.equal(await post('keys'), 401);
+    console.log('Passkey cancellation, challenge isolation and account deletion passed');
 } catch (e) {
     console.error(e.stack.slice(0, 550));
     console.log((await p.locator('dialog').allTextContents()).join().slice(-300));

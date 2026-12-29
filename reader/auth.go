@@ -118,7 +118,7 @@ func Auth(r *web.Request) *web.Response {
 		return d.QueryRowContext(r, "UPDATE passkeys SET credential=$1 WHERE id=$2 AND account=$3 RETURNING id", string(b), base64.RawURLEncoding.EncodeToString(key.ID), account).Scan(new(string))
 	}
 	switch action {
-	case "keys", "additional", "remove", "label", "reverify":
+	case "keys", "additional", "remove", "label", "reverify", "begin-delete", "delete-account":
 		a := current(r)
 		if a == nil {
 			return web.Abort(401)
@@ -184,7 +184,10 @@ func Auth(r *web.Request) *web.Response {
 		if action == "keys" {
 			return web.JSON(keys)
 		}
-		if action == "reverify" {
+		if (action == "begin-delete" || action == "delete-account") && a.Moderator {
+			return fail("Contact Hense to transfer moderation before deleting this account.")
+		}
+		if action == "reverify" || action == "delete-account" {
 			var c enrollment
 			if !consume(&c) || c.ID != a.ID || c.Revision != a.Revision {
 				return fail("Verification expired. Try again.")
@@ -194,18 +197,29 @@ func Auth(r *web.Request) *web.Response {
 			if err != nil || key.Authenticator.CloneWarning {
 				return fail("Use a passkey for this account and try again.")
 			}
+			if action == "delete-account" {
+				if err := deleteAccount(r, a); err != nil {
+					return problem(err)
+				}
+				r.Session().Invalidate()
+				return web.JSON(M{})
+			}
 			if err := updateKey(key, a.ID); err != nil {
 				return problem(err)
 			}
 			r.Session().Put("verified", time.Now().UTC().Format(time.RFC3339))
 			return web.JSON(M{})
 		}
-		if !fresh {
+		if !fresh || action == "begin-delete" {
 			options, data, err := w.BeginLogin(*a, wa.WithUserVerification(protocol.VerificationRequired))
 			if err != nil {
 				return problem(err)
 			}
-			return save("reverify", enrollment{ID: a.ID, Revision: a.Revision, Data: *data}, M{"reverify": options})
+			purpose := "reverify"
+			if action == "begin-delete" {
+				purpose = "delete-account"
+			}
+			return save(purpose, enrollment{ID: a.ID, Revision: a.Revision, Data: *data}, M{"reverify": options})
 		}
 		options, data, e := w.BeginRegistration(*a, wa.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired), wa.WithExclusions(exclusions))
 		if e != nil {
