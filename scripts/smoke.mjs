@@ -26,11 +26,20 @@ try {
         await p.getByRole('dialog', { name: 'Share post' }).waitFor();
         await p.keyboard.press('Escape');
         assert.equal(p.url(), base + '/');
-        await card.getByText('Read preview').click();
+        const preview = card.getByRole('button', { name: 'Read preview' });
+        const collapse = card.getByRole('button', { name: 'Collapse' });
+        const focused = p.locator(':focus');
+        await preview.focus();
+        await p.keyboard.press('Enter');
+        await collapse.and(focused).waitFor();
+        await p.keyboard.press('Enter');
+        await preview.and(focused).waitFor();
+
+        await preview.click();
         const count = await card.locator('.turn').count();
         assert.ok(count >= 2 && count <= 4);
         await card.locator('.turn').last().scrollIntoViewIfNeeded();
-        await card.getByText('Collapse').click();
+        await collapse.click();
         assert.equal(await card.locator('.turn').count(), 0);
         const link = await card.locator('.permalink').getAttribute('href');
         await card.locator('.summary').click();
