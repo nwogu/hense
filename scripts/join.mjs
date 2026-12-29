@@ -161,7 +161,12 @@ async function verify() {
         const res = await p.request.get('http://localhost:8097/' + path);
         assert.equal(res.status(), 200);
         const html = await res.text();
-        assert.ok(html.includes('<h1>' + title + '</h1>') && html.includes('mailto:'));
+        assert.ok(html.includes('<h1>' + title + '</h1>'));
+        assert.match(html, /<time datetime="\d{4}-\d{2}-\d{2}">/i);
+        assert.ok(html.includes('id="contact"') && html.includes('href="mailto:'));
+        assert.ok(html.includes(path === 'privacy' ? 'href="/terms"' : 'href="/privacy"'));
+        assert.ok(html.includes('up to four messages'));
+        assert.ok(html.includes(path === 'privacy' ? 'Your rights' : 'Community rules'));
     }
     await input('Email address', email);
     await click('Send code');
