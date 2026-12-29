@@ -40,7 +40,7 @@ services:
     image: hense-runtime:local
     build: .
     networks: [default, uploads]
-    user: node
+    user: "${HENSE_LOCAL_USER:-node}"
     working_dir: /srv
     command: ["sh","-ec","./app migrate --force; ./app chats:clear-legacy; ./app schedule:work & exec ./app serve --host 0.0.0.0 --port 8097"]
     ports: ["127.0.0.1:${HENSE_PORT:-8097}:8097"]

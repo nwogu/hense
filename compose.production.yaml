@@ -10,6 +10,7 @@ services:
     restart: unless-stopped
     image: hense-runtime:production
   web:
+    user: node
     image: hense-runtime:production
     restart: unless-stopped
     volumes:
