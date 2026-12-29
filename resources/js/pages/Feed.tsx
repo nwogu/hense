@@ -1,3 +1,4 @@
+import { PolicyLinks } from '../PolicyLinks';
 import { Tool } from '../Providers';
 import { Activity, Safety, type Entry, Community, Follow, Identity, Like, Discussion } from '../Social';
 import { Icon } from '../Icon';
@@ -654,6 +655,7 @@ export default function Feed({
                         ))}
                     </div>
                     <RepoLink />
+                    <PolicyLinks />
                 </aside>
             </div>
         </Community>

@@ -21,6 +21,8 @@ func Options() laravel.Options {
 			r.Get("/sitemap.xml", reader.Sitemap)
 		}, Web: func(r *routing.Router, _ *config.Config) {
 			r.Get("/", reader.Show)
+			r.Get("/privacy", reader.Policy)
+			r.Get("/terms", reader.Policy)
 			r.Get("/following", reader.Show)
 			r.Get("/likes", reader.Show)
 			for _, path := range []string{"/notifications", "/blocked", "/moderation"} {

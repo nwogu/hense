@@ -20,6 +20,8 @@ services:
       - /opt/hense-data/storage:/srv/storage
     environment:
       APP_ENV: production
+      HENSE_OPERATOR: ${HENSE_OPERATOR:?Set the public operator name and country}
+      HENSE_CONTACT: ${HENSE_CONTACT:?Set the public contact email}
       APP_DEBUG: "false"
       APP_URL: https://hense.social
       HENSE_BEHIND_CADDY: "true"

@@ -1,3 +1,4 @@
+import { PolicyLinks } from './PolicyLinks';
 import { CharacterCounter, postLimit } from './CharacterCounter';
 import { ModelTags, modelLimit } from './ModelTags';
 import { identify, linkIssue } from './Providers';
@@ -14,7 +15,7 @@ export type Profile = {
     bio: string;
     avatar: string;
 };
-type Screen = 'join' | 'recover' | 'login' | 'code' | 'register' | 'edit' | 'post' | 'delete';
+type Screen = 'join' | 'recover' | 'login' | 'code' | 'register' | 'edit' | 'post' | 'delete' | 'deleteAccount';
 export function Avatar({ user }: { user: Profile }) {
     return user.avatar ? (
         <img alt="" className="initial" src={'/media/' + user.avatar} />
@@ -99,7 +100,7 @@ export function Tools({
         const timer = setTimeout(() => expire(true), Math.max(0, preview.expires - Date.now()));
         return () => clearTimeout(timer);
     }, [preview]);
-    const locked = busy === 'Publishing…' || busy === 'Uploading';
+    const locked = (step === 'deleteAccount' && !!busy) || busy === 'Publishing…' || busy === 'Uploading';
     function dismiss() {
         if (!locked && (stored || confirm('Draft storage is unavailable. Close without saving?'))) close();
     }
@@ -169,21 +170,27 @@ export function Tools({
         const result = await api(path, { key });
         if (!result.reverify) return result;
 
+        await verifyPasskey(result.reverify.publicKey, 'reverify');
+        status(action === 'remove' ? 'Removing…' : 'Waiting for your new passkey…');
+        const retry = await api(path, { key });
+        if (retry.reverify) throw Error('Verification expired. Try again.');
+        return retry;
+    }
+    async function verifyPasskey(
+        options: PublicKeyCredentialRequestOptionsJSON,
+        action: 'reverify' | 'delete-account',
+    ) {
         status('Verify with an existing passkey…');
         const credential = await navigator.credentials
             .get({
-                publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(result.reverify.publicKey),
+                publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
             })
             .catch((error) => {
                 if (!(error instanceof DOMException)) throw error;
                 throw Error('Verification didn’t finish. Choose an existing Hense passkey and try again.');
             });
         if (!credential) throw Error('Verification cancelled.');
-        await api('auth/reverify', { credential: (credential as PublicKeyCredential).toJSON() });
-        status(action === 'remove' ? 'Removing…' : 'Waiting for your new passkey…');
-        const retry = await api(path, { key });
-        if (retry.reverify) throw Error('Verification expired. Try again.');
-        return retry;
+        await api('auth/' + action, { credential: (credential as PublicKeyCredential).toJSON() });
     }
     async function saveAdditionalPasskey(options: PublicKeyCredentialCreationOptionsJSON) {
         const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options);
@@ -338,6 +345,7 @@ export function Tools({
         edit: me?.handle ? 'Edit profile' : 'Set up your profile',
         post: 'New post',
         delete: 'Delete this post?',
+        deleteAccount: 'Delete your account?',
     }[step];
     let content: ReactNode;
     if (step === 'login')
@@ -351,6 +359,7 @@ export function Tools({
                 <button className="accent" onClick={() => next('join')}>
                     Join Hense
                 </button>
+                <PolicyLinks />
             </>
         );
     else if (step === 'join' || step === 'recover')
@@ -380,6 +389,19 @@ export function Tools({
                 <button className="cta" disabled={!!busy}>
                     Send code
                 </button>
+                {step === 'join' && (
+                    <small>
+                        By joining, you agree to the{' '}
+                        <a className="accent" href="/terms" target="_blank" rel="noopener">
+                            Terms
+                        </a>
+                        . See how we use your data in our{' '}
+                        <a className="accent" href="/privacy" target="_blank" rel="noopener">
+                            Privacy Policy
+                        </a>
+                        .
+                    </small>
+                )}
                 <button className="soft" type="button" onClick={() => next('login')}>
                     <Icon name="fingerprint" />
                     Sign in with a passkey
@@ -586,7 +608,67 @@ export function Tools({
                 >
                     Sign out
                 </button>
+                <PolicyLinks />
+                <button className="danger" type="button" onClick={() => next('deleteAccount')}>
+                    Delete account
+                </button>
             </form>
+        );
+    else if (step === 'deleteAccount')
+        content = (
+            <>
+                {me?.moderator ? (
+                    <p>
+                        Transfer your moderation role before deleting your account.{' '}
+                        <a className="accent" href="/privacy#contact" target="_blank" rel="noopener">
+                            Contact Hense
+                        </a>
+                    </p>
+                ) : (
+                    <>
+                        <p>
+                            This permanently deletes your profile, posts, uploads, replies, likes and follows.
+                            Discussions under your posts will also disappear.
+                        </p>
+                        <p className="muted">
+                            Your original chats stay with their providers. Confirm with your passkey to delete your
+                            account.
+                        </p>
+                        <button
+                            type="button"
+                            className="soft danger"
+                            onClick={() =>
+                                run('Deleting…', async () => {
+                                    const result = await api('auth/begin-delete');
+                                    await verifyPasskey(result.reverify.publicKey, 'delete-account');
+                                    try {
+                                        for (const key of ['hense.compose', 'hense.intent', 'hense.resume'])
+                                            sessionStorage.removeItem(key);
+                                        if (draftKey) {
+                                            sessionStorage.removeItem(storageKey);
+                                            for (const key of Object.keys(sessionStorage)) {
+                                                if (
+                                                    key.startsWith('hense.replies.') &&
+                                                    (key.endsWith('.' + draftKey) ||
+                                                        key.endsWith('.' + draftKey + '.saved'))
+                                                )
+                                                    sessionStorage.removeItem(key);
+                                            }
+                                        }
+                                    } finally {
+                                        location.replace('/');
+                                    }
+                                })
+                            }
+                        >
+                            Permanently delete account
+                        </button>
+                    </>
+                )}
+                <button type="button" onClick={() => next('edit')}>
+                    Cancel
+                </button>
+            </>
         );
     else if (step === 'delete')
         content = (
@@ -690,6 +772,10 @@ export function Tools({
                         </button>
                     </>
                 ) : null}
+                <small>
+                    Check the full chat for private details. Hense saves up to four messages as a public preview.
+                    Members can open the full chat.
+                </small>
                 <div className="posttools">
                     {!media ? (
                         <button
@@ -736,7 +822,6 @@ export function Tools({
                     )}
                 </div>
 
-                <small>Anyone can read the full linked chat.</small>
                 {dirty && (
                     <div className="between">
                         <small>{stored ? '' : 'Draft could not be saved'}</small>

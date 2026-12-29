@@ -60,3 +60,9 @@ The creator test uses a virtual authenticator, a temporary local account, genera
 - If a port is busy, stop the other local project using it. The tests rely on the default ports.
 - If sign-in fails, use localhost consistently. Passkeys belong to the site where they were created. Check [Mailpit](http://localhost:8027) for development codes.
 - If a seed insert conflicts with an existing handle, the transaction rolls back. Rename the conflicting local profile before retrying.
+
+## Launch checks
+
+The local Privacy and Terms pages use a fictional operator and contact. For a live deployment, set `HENSE_OPERATOR` (public operator name and country) and `HENSE_CONTACT` (monitored public email) in the server environment. Review the policies against your hosting, retention, privacy and moderation practices before publishing them.
+
+Edit profile → Delete account requires a separate passkey verification. Deleting a member removes their posts and threads, keeps other members' replies under the nearest remaining ancestor elsewhere, and queues their files for daily cleanup. Moderators need to hand over their role first. Account recovery and deletion do not delete the original conversation at its provider.
