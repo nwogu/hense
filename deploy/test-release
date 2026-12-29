@@ -1,0 +1,24 @@
+#!/bin/bash
+# Exercise service selection without contacting Docker or the production host.
+set -euo pipefail
+cd "$(dirname "$0")"
+fixture=$(mktemp)
+trap 'rm -f "$fixture"' EXIT
+sed -n '/^activate() {/,/^}/p' release > "$fixture"
+source "$fixture"
+declare -F activate >/dev/null
+compose() {
+  if [[ $1 == config ]]; then
+    printf '%s\n' $services
+  else
+    printf '%s\n' "$*"
+  fi
+}
+curl() { echo build/assets; }
+services="db media ssr web objects"
+result=$(activate)
+[[ $result == "up -d --no-build --force-recreate --no-deps --remove-orphans media ssr web" ]] || exit 1
+services+=" outbound inspector"
+result=$(activate)
+[[ $result == "up -d --no-build --force-recreate --no-deps --remove-orphans outbound inspector media ssr web" ]] || exit 1
+grep -q 'pg_restore --no-privileges --exit-on-error' verify-restore

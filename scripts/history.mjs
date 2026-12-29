@@ -15,7 +15,7 @@ const id = randomUUID(),
 const b = await chromium.launch();
 try {
     db(`BEGIN;INSERT INTO users(identity,email,handle,name) VALUES('${u}','${tag}@example.test','${tag}','Reader');
-INSERT INTO sources(url) VALUES('${url}');INSERT INTO posts(id,owner,source_url,description,preview) VALUES('${id}','${u}','${url}','${tag}','[{"role":"user","text":"old prompt"},{"role":"assistant","text":"answer"}]');
+INSERT INTO sources(url) VALUES('${url}');INSERT INTO posts(id,owner,source_url,description) VALUES('${id}','${u}','${url}','${tag}');
 INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${id}','${u}','Reply '||n FROM generate_series(1,65)n;COMMIT;`);
     for (const native of [true, false]) {
         const p = await b.newPage({ viewport: { width: 390, height: 820 } });
@@ -23,11 +23,12 @@ INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${id}','${u}'
         p.setDefaultTimeout(7500);
         db(`UPDATE sources SET available=true WHERE url='${url}'`);
         await p.goto(base + '/explore?q=' + tag, { waitUntil: 'networkidle' });
-        await p.locator('.read').click();
-        assert.equal(await p.locator('a.outside').count(), 0);
-        await p.getByText('View full chat').click();
+        await p.locator('button.chat').click();
+        assert.equal(await p.evaluate(() => JSON.parse(sessionStorage.getItem('hense.intent')).id), id);
         await p.getByText('Welcome back').waitFor();
         await p.keyboard.press('Escape');
+        await p.locator('button.chat:focus').waitFor();
+        assert.equal(await p.evaluate(() => sessionStorage.getItem('hense.intent')), null);
         await p.locator('.commentsToggle').click();
         await p.getByText('Load more replies').click();
         const last = p.locator('.response').nth(64);
@@ -38,14 +39,13 @@ INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${id}','${u}'
         if (native) await p.goBack();
         else await p.getByRole('button', { name: 'Back to feed' }).click();
         await p.waitForURL('**/explore*');
-        await p.getByText(/Original conversation unavailable/).waitFor();
+        await p.getByText(/Link unavailable/).waitFor();
         await last.waitFor();
-        assert.equal(await p.getByText('old prompt').count(), 0);
-        assert.equal(await p.locator('.outside').count(), 0);
+        assert.equal(await p.locator('button.chat').count(), 0);
         assert.ok(await last.evaluate((el) => el.getBoundingClientRect().top < innerHeight), 'lost scroll position');
         await p.close();
     }
-    console.log('Guest sign-in, both Back controls, revoked preview, deep reply and scroll passed');
+    console.log('Guest sign-in, both Back controls, disabled link, deep reply and scroll passed');
 } finally {
     await b.close();
     db(

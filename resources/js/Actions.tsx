@@ -1,11 +1,11 @@
 import { PolicyLinks } from './PolicyLinks';
 import { CharacterCounter, postLimit } from './CharacterCounter';
 import { ModelTags, modelLimit } from './ModelTags';
-import { identify, linkIssue } from './Providers';
+import { Tool, identify, linkIssue } from './Providers';
 import { Icon } from './Icon';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { Conversation } from './Conversation';
+
 import type { Post } from './pages/Feed';
 export type Profile = {
     publicId?: string;
@@ -55,7 +55,6 @@ export function Tools({
         tags: string[];
         media: { id: string; video: boolean } | null;
         alt: string;
-        preview: { id: string; messages: Post['messages']; expires: number } | null;
     };
     const storageKey = 'hense.draft.' + draftKey;
     const [saved] = useState<Partial<Draft>>(() => {
@@ -68,13 +67,11 @@ export function Tools({
     const [url, link] = useState(saved.url || ''),
         [description, describe] = useState(saved.description || ''),
         [tags, choose] = useState<string[]>(saved.tags || []);
-    const [preview, show] = useState<Draft['preview']>(saved.preview || null);
+
     const [media, attach] = useState<Draft['media']>(saved.media || null),
         [alt, caption] = useState(saved.alt || '');
     const [progress, percent] = useState(0);
     const [existing, previous] = useState('');
-
-    const [expired, expire] = useState(!!saved.preview && saved.preview.expires <= Date.now());
 
     const [stored, storedOk] = useState(true);
     const dirty = !!(url || description || media || tags.length);
@@ -84,25 +81,20 @@ export function Tools({
             if (dirty)
                 sessionStorage.setItem(
                     storageKey,
-                    JSON.stringify({ url: linkIssue(url) ? '' : url, description, tags, preview, media, alt }),
+                    JSON.stringify({ url: linkIssue(url) ? '' : url, description, tags, media, alt }),
                 );
             else sessionStorage.removeItem(storageKey);
             storedOk(true);
         } catch {
             storedOk(false);
         }
-    }, [step, storageKey, url, description, tags, preview, media, alt]);
-    useEffect(() => {
-        if (!preview) {
-            expire(false);
-            return;
-        }
-        const timer = setTimeout(() => expire(true), Math.max(0, preview.expires - Date.now()));
-        return () => clearTimeout(timer);
-    }, [preview]);
+    }, [step, storageKey, url, description, tags, media, alt]);
     const locked = (step === 'deleteAccount' && !!busy) || busy === 'Publishing…' || busy === 'Uploading';
     function dismiss() {
-        if (!locked && (stored || confirm('Draft storage is unavailable. Close without saving?'))) close();
+        if (!locked && (stored || confirm('Draft storage is unavailable. Close without saving?'))) {
+            ref.current?.close();
+            close();
+        }
     }
 
     const file = useRef<HTMLInputElement>(null);
@@ -110,20 +102,16 @@ export function Tools({
         ref.current?.showModal();
         if (screen === 'post') {
             if (shortcut === 'media') file.current?.click();
-            else
-                ref.current
-                    ?.querySelector<HTMLElement>(shortcut === 'link' && !preview ? 'input[type=url]' : 'textarea')
-                    ?.focus();
+            else ref.current?.querySelector<HTMLElement>(shortcut === 'link' ? 'input[type=url]' : 'textarea')?.focus();
         }
     }, []);
     useEffect(() => {
         ref.current?.scrollTo(0, 0);
         warn('');
     }, [step]);
-    async function api(path: string, body: unknown = {}, signal?: AbortSignal) {
+    async function api(path: string, body: unknown = {}) {
         const r = await fetch('/' + path, {
             method: 'POST',
-            signal,
             headers: {
                 'X-CSRF-TOKEN': String(csrf),
                 'Content-Type': 'application/json',
@@ -132,10 +120,6 @@ export function Tools({
             body: JSON.stringify(body),
         });
         const data = await r.json().catch(() => ({}));
-        if (data.expired) {
-            expire(true);
-            issue('');
-        }
         if (!r.ok) throw Error(data.error || 'Please reload the page and try again.');
         return data;
     }
@@ -268,74 +252,15 @@ export function Tools({
                 }),
         );
     }
-    const [checking, checkingNow] = useState(false);
-    const [retry, again] = useState(0);
-    const [linkError, issue] = useState('');
-    const [editing, editLink] = useState(false);
-    useEffect(() => {
-        if (step !== 'post' || !url || editing || (preview && !expired)) return;
-        const controller = new AbortController();
-        const timer = setTimeout(async () => {
-            if (linkIssue(url)) {
-                issue(linkIssue(url));
-                return;
-            }
-            checkingNow(true);
-            try {
-                const result = await api('write/preview', { url }, controller.signal);
-                if (controller.signal.aborted) return;
-                expire(false);
-                show({ ...result, expires: Date.now() + 30 * 60000 });
-                warn('');
-            } catch (e) {
-                if (!controller.signal.aborted)
-                    issue(
-                        e instanceof Error && e.message.includes('busy')
-                            ? e.message
-                            : ['Lovable', 'Replit', 'Bolt'].includes(identify(url)?.name || '')
-                              ? 'We couldn’t read a public conversation here. A project or app alone can’t be posted.'
-                              : e instanceof Error
-                                ? e.message
-                                : 'Unable to check this link.',
-                    );
-            } finally {
-                if (!controller.signal.aborted) checkingNow(false);
-            }
-        }, 450);
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
-    }, [url, step, retry, expired, editing, preview]);
+    const linkError = linkIssue(url);
+    const provider = !linkError && identify(url);
     function update(value: string) {
         const normalized = value.trim();
         if (normalized !== url) choose([]);
         link(normalized);
-        show(null);
         previous('');
         warn('');
-        issue('');
-        editLink(false);
-        checkingNow(false);
     }
-    const feedback = checking ? (
-        <small role="status">Checking {identify(url)?.name}…</small>
-    ) : linkError ? (
-        <div role="alert" className="between">
-            <small className="notice">{linkError}</small>
-            {!linkIssue(url) && (
-                <button
-                    className="accent"
-                    onClick={() => {
-                        issue('');
-                        again((n) => n + 1);
-                    }}
-                >
-                    Retry
-                </button>
-            )}
-        </div>
-    ) : null;
     const title = {
         join: 'Join Hense',
         login: 'Welcome back',
@@ -700,53 +625,28 @@ export function Tools({
                     onChange={(e) => describe(e.target.value)}
                 />
                 <CharacterCounter value={description} limit={postLimit} />
-                {preview ? (
+                <label>
+                    Public conversation
+                    <input
+                        type="url"
+                        required
+                        placeholder="Paste a public chat link"
+                        value={url}
+                        aria-invalid={!!url && !!linkError}
+                        onChange={(e) => update(e.target.value)}
+                    />
+                </label>
+                {url && linkError && (
+                    <small className="notice" role="alert">
+                        {linkError}
+                    </small>
+                )}
+                {provider && (
                     <>
-                        <div className="between">
-                            <small className="accent row">
-                                <Icon name="check" />
-                                Public conversation
-                            </small>
-                            <button
-                                className="muted"
-                                onClick={() => {
-                                    editLink(true);
-                                    checkingNow(false);
-                                    issue('');
-                                    show(null);
-                                    requestAnimationFrame(() =>
-                                        ref.current?.querySelector<HTMLInputElement>('input[type=url]')?.select(),
-                                    );
-                                }}
-                            >
-                                Change link
-                            </button>
-                        </div>
-                        <div className="compact">
-                            <Conversation
-                                key={preview.id}
-                                post={{ source: url, messages: preview.messages, models: tags }}
-                            />
-                        </div>
-                        {feedback}
+                        <small className="row">
+                            <Tool name={provider.name} />
+                        </small>
                         <ModelTags key={url} url={url} tags={tags} choose={choose} />
-                    </>
-                ) : (
-                    <>
-                        <label>
-                            Public conversation
-                            <input
-                                type="url"
-                                placeholder="Paste a public chat link"
-                                value={url}
-                                onChange={(e) => update(e.target.value)}
-                                onBlur={() => editLink(false)}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'Enter') editLink(false);
-                                }}
-                            />
-                        </label>
-                        {feedback}
                     </>
                 )}
                 {media ? (
@@ -772,10 +672,7 @@ export function Tools({
                         </button>
                     </>
                 ) : null}
-                <small>
-                    Check the full chat for private details. Members can open it. Up to four messages stay public on
-                    Hense even if you stop sharing the original.
-                </small>
+                <small>Check the chat for private details. Anyone with the link may be able to read it.</small>
                 <div className="posttools">
                     {!media ? (
                         <button
@@ -797,14 +694,14 @@ export function Tools({
                     ) : (
                         <button
                             className="cta"
-                            disabled={!preview || expired || !!busy || tags.length > modelLimit}
+                            disabled={!provider || !!busy || tags.length > modelLimit}
                             aria-label="Publish"
                             onClick={() =>
                                 run('Publishing…', async () => {
                                     const result = await api('write/publish', {
                                         url,
                                         description,
-                                        preview: preview?.id,
+
                                         media: media?.id,
                                         alt,
                                         models: tags,

@@ -3,14 +3,11 @@ type Props = { title: string; privacy: boolean; operator: string; contact: strin
 function Privacy() {
     return (
         <>
-            <p>
-                You can browse Hense without an account. When you share a post, anyone can read it, including a preview
-                of your AI conversation if one is available.
-            </p>
+            <p>You can browse Hense without an account. Anyone can read the posts you share.</p>
             <h2>What can other people see?</h2>
             <p>
-                Profiles, posts, replies, photos, videos and chat previews are public. They can appear in search results
-                and people can copy or share them outside Hense.
+                Profiles, posts, replies, photos and videos are public. They can appear in search results and people can
+                copy or share them outside Hense.
             </p>
             <p>
                 Your account email stays private. We show the number of likes, but keep the list of people who liked a
@@ -18,17 +15,16 @@ function Privacy() {
             </p>
             <h2>What happens when you share a chat?</h2>
             <p>
-                While you prepare a post, we check your link with the AI service and temporarily save the link and a
-                preview of up to four messages.
+                We save the link you share with your post. We check its format, but we don’t open the chat or save a
+                copy of it.
             </p>
             <p>
-                Once you publish, the preview stays with your post. Signed-in members can follow the link to the full
-                chat. Anyone who has the public link may also open it directly, including parts that don’t appear on
-                Hense.
+                Signed-in members can open the chat on the AI service’s site. Anyone with the public link may also open
+                it directly. Check the entire chat and the link for private details before sharing.
             </p>
             <p>
-                <strong>The preview stays public even if you delete or stop sharing the original chat.</strong> The link
-                may stop working. To remove the preview from Hense, delete your post. Copies elsewhere may remain.
+                Changing or deleting the original chat won’t change your post or attachments. You can delete your post
+                on Hense separately.
             </p>
             <h2>What information do we collect?</h2>
             <p>
@@ -41,9 +37,8 @@ function Privacy() {
                 account. If you email us, we receive your address and message.
             </p>
             <p>
-                We count how often guests open previews. For members, we record the days you open someone else’s preview
-                or follow their link to the full chat. This record doesn’t identify the chat. We use these figures,
-                posts and replies to measure activity.
+                We record the days you open another member’s chat link. This record doesn’t identify the chat. We use it
+                along with posts and replies to measure activity.
             </p>
             <p>
                 We use your IP address and email to prevent abuse. Essential cookies keep you signed in and protect your
@@ -72,15 +67,8 @@ function Privacy() {
                 contract terms approved by the European Commission. <a href="#contact">Contact us</a> for details or a
                 copy of the applicable safeguards.
             </p>
-            <p>
-                The AI service receives a request from Hense when we check a link. If you open the original chat, you
-                visit that service directly and its privacy policy applies.
-            </p>
+            <p>If you open the original chat, you visit that service directly and its privacy policy applies.</p>
             <h2>How long do we keep information?</h2>
-            <p>
-                Draft previews expire after 30 minutes and can refresh while you write. We clear expired previews daily,
-                even if you discard your draft. Published previews don’t expire.
-            </p>
             <p>
                 We keep your account and posts until they’re deleted. Hiding a post or suspending an account doesn’t
                 delete its content. We may keep it to review reports and appeals. If you can’t access your account,{' '}
@@ -128,9 +116,8 @@ function Terms() {
             </p>
             <h2>Sharing AI conversations</h2>
             <p>
-                Each post needs a public link to an AI conversation. Anyone can see your post, attachments and a preview
-                of up to four messages when available. Signed-in members can follow the link while the original chat is
-                public.
+                Each post needs a public link to an AI conversation. Anyone can see your post and attachments. Signed-in
+                members can open the chat on the AI service’s site.
             </p>
             <p>
                 Check the entire chat and any attachments before posting. Remove passwords, confidential work and
@@ -138,8 +125,8 @@ function Terms() {
                 and follow the AI service’s terms.
             </p>
             <p>
-                People and search engines may copy what you publish. Editing or unsharing the original chat won’t change
-                the preview saved on Hense.
+                People and search engines may copy what you publish. Changing or unsharing the original chat won’t
+                remove your post or attachments from Hense.
             </p>
             <h2>Who owns your content?</h2>
             <p>
@@ -168,10 +155,10 @@ function Terms() {
                 including grooming. Send links only, never copies of abusive material.
             </p>
             <p>
-                We check links when you prepare and publish a post. We limit repeated requests to prevent abuse.
-                Moderators review reports and may remove posts or suspend accounts that break these rules. If you think
-                we made a mistake, email us with the post link or account handle and explain why you’d like us to review
-                the decision.
+                We check the format of chat links. We can’t guarantee a link works or that the chat is public. We limit
+                repeated requests to prevent abuse. Moderators review reports and may remove posts or suspend accounts
+                that break these rules. If you think we made a mistake, email us with the post link or account handle
+                and explain why you’d like us to review the decision.
             </p>
             <h2>AI answers and outside services</h2>
             <p>

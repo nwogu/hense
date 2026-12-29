@@ -5,83 +5,29 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"io"
+	"net/http"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
 	"github.com/google/uuid"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
-	"io"
-	"net/http"
-	"net/url"
-	"regexp"
-	"strings"
-	"time"
-	"unicode/utf8"
 )
 
 var handlePattern = regexp.MustCompile("^[a-z0-9_]{3,24}$")
 
+var tooManyPosts = errors.New("You can publish up to 5 posts in 10 minutes. Try again shortly.")
 var removedPost = errors.New("This post was removed by moderation. Your draft is still saved.")
 var staleAccount = errors.New("Your session changed. Sign in again before publishing.")
 var hiddenSource = errors.New("This link was previously hidden on Hense. Use a new public share link.")
-var busyReader = errors.New("reader busy")
-
-func inspect(r context.Context, source, mode string) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(r, 40*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", "http://inspector:8080/"+mode+"?url="+url.QueryEscape(source), nil)
-	var known string
-	var available bool
-	if err := db.From(r).QueryRowContext(r, "SELECT coalesce(canonical,''),available FROM sources WHERE url=$1", source).Scan(&known, &available); err == nil && !available {
-		return nil, hiddenSource
-	} else if err != nil && err != sql.ErrNoRows {
-		return nil, err
-	}
-	if known != "" {
-		req.Header.Set("X-Expected-Source", known)
-	}
-	res, e := http.DefaultClient.Do(req)
-	if e != nil {
-		return nil, e
-	}
-	defer res.Body.Close()
-	if res.StatusCode == 429 {
-		return nil, busyReader
-	}
-	if res.StatusCode != 200 {
-		return nil, fmt.Errorf("share unavailable")
-	}
-	b, e := io.ReadAll(io.LimitReader(res.Body, 128<<10))
-	if e != nil || !json.Valid(b) {
-		return nil, fmt.Errorf("invalid response")
-	}
-	if string(b) == "false" {
-		return nil, fmt.Errorf("unavailable source")
-	}
-	if (mode == "preview" && b[0] != '[') || (mode == "check" && string(b) != "true") {
-		return nil, fmt.Errorf("unexpected response")
-	}
-	canonical := res.Header.Get("X-Source")
-	if canonical != "" && (providerName(canonical) == "" || providerName(canonical) != providerName(source)) {
-		return nil, fmt.Errorf("unexpected provider")
-	}
-	// Verify this submission only. Never change the visibility of earlier posts.
-	result, e := db.From(r).ExecContext(r, `INSERT INTO sources(url,canonical) VALUES($1,nullif($2,''))
- ON CONFLICT(url) DO UPDATE SET canonical=coalesce(sources.canonical,excluded.canonical),checked_at=now()
- WHERE sources.available AND (sources.canonical IS NULL OR excluded.canonical IS NULL OR sources.canonical=excluded.canonical)`, source, canonical)
-	if e != nil {
-		return nil, e
-	}
-	if n, err := result.RowsAffected(); err != nil || n != 1 {
-		return nil, fmt.Errorf("source hidden or destination changed")
-	}
-	return b, nil
-}
 
 type Form struct {
-	Enabled                                                              bool
-	Target, Reply, Parent, Body                                          string
-	Handle, Name, Bio, Avatar, URL, Description, Media, Alt, Preview, ID string
-	Models                                                               []string
+	Enabled                                                     bool
+	Target, Reply, Parent, Body                                 string
+	Handle, Name, Bio, Avatar, URL, Description, Media, Alt, ID string
+	Models                                                      []string
 }
 
 func Write(r *web.Request) *web.Response {
@@ -91,9 +37,6 @@ func Write(r *web.Request) *web.Response {
 		return fail("Check your fields.")
 	}
 	action := r.PathValue("action")
-	if action == "read" {
-		return recordRead(r, a, f)
-	}
 	if a == nil {
 		return web.Abort(401)
 	}
@@ -121,29 +64,6 @@ func Write(r *web.Request) *web.Response {
 		return safety(r, a, action, f)
 	case "block", "like", "follow", "reply":
 		return social(r, a, action, f)
-	case "preview":
-		source := publicSource(f.URL)
-		if source == "" {
-			return fail("Paste a supported public conversation link.")
-		}
-		b, e := inspect(r, source, "preview")
-		if e != nil {
-			if e == hiddenSource {
-				return fail(e.Error())
-			}
-			if e == busyReader {
-				return fail("All readers are busy. Try again shortly.")
-			}
-			if providerName(source) == "Claude" {
-				return fail("Hense couldn’t read this Claude chat while signed out. A verification screen may be blocking the preview.")
-			}
-			return fail("Could not verify this chat. Check that the link opens while signed out and try again.")
-		}
-		var id string
-		if e = d.QueryRowContext(r, "INSERT INTO previews(owner,url,messages) VALUES($1,$2,$3) RETURNING id", a.ID, f.URL, string(b)).Scan(&id); e != nil {
-			return problem(e)
-		}
-		return web.JSON(M{"id": id, "messages": b})
 	case "publish":
 		if len(f.Models) > 3 {
 			return fail("Choose up to 3 model tags.")
@@ -165,31 +85,17 @@ func Write(r *web.Request) *web.Response {
 			delete(allowed, m)
 		}
 		source := publicSource(f.URL)
-		var original string
-		var messages []byte
-		if source == "" || d.QueryRowContext(r, "SELECT url,messages FROM previews WHERE owner=$1 AND id::text=$2 AND created>now()-interval '30 minutes'", a.ID, f.Preview).Scan(&original, &messages) != nil || original != f.URL {
-			return web.JSON(M{"error": "Check the conversation again before publishing.", "expired": true}).WithStatus(422)
+		if source == "" {
+			return fail("Paste a supported public conversation link.")
 		}
 		if f.Media != "" && !owns(r, a.ID, f.Media, false) {
 			return fail("Select the attachment again.")
 		}
-		if found, err := duplicate(r, a.ID, source); err == removedPost {
-			return fail(err.Error())
-		} else if err == nil {
-			return web.JSON(M{"id": found, "existing": true})
+		id, existing, e := savePost(r, a, source, f)
+		if e == tooManyPosts {
+			return fail(e.Error()).WithStatus(429)
 		}
-		check, e := inspect(r, source, "check")
-		if e == hiddenSource {
-			return fail(e.Error())
-		}
-		if e == busyReader {
-			return fail("All readers are busy. Try publishing again shortly.")
-		}
-		if e != nil || string(check) != "true" {
-			return fail("We couldn’t confirm public access. Check the original and retry.")
-		}
-		id, existing, e := savePost(r, a, source, messages, f)
-		if e == removedPost || e == staleAccount {
+		if e == removedPost || e == staleAccount || e == hiddenSource {
 			return fail(e.Error())
 		}
 		if e != nil {
@@ -258,7 +164,7 @@ func Upload(r *web.Request) *web.Response {
 	return web.JSON(M{"id": id, "video": ext != "jpg"})
 }
 
-func savePost(r context.Context, account *Account, source string, messages []byte, f Form) (id string, existing bool, err error) {
+func savePost(r context.Context, account *Account, source string, f Form) (id string, existing bool, err error) {
 
 	owner := account.ID
 	models, _ := json.Marshal(f.Models)
@@ -271,9 +177,15 @@ func savePost(r context.Context, account *Account, source string, messages []byt
 		if !active {
 			return staleAccount
 		}
+		if _, e := tx.ExecContext(ctx, "INSERT INTO sources(url) VALUES($1) ON CONFLICT DO NOTHING", source); e != nil {
+			return e
+		}
 		var visible bool
-		if err := tx.QueryRowContext(ctx, "SELECT available FROM sources WHERE url=$1 FOR UPDATE", source).Scan(&visible); err != nil || !visible {
-			return fmt.Errorf("source no longer public")
+		if err := tx.QueryRowContext(ctx, "SELECT available FROM sources WHERE url=$1 FOR UPDATE", source).Scan(&visible); err != nil {
+			return err
+		}
+		if !visible {
+			return hiddenSource
 		}
 		lookup := func() error { var e error; id, e = duplicate(ctx, owner, source); return e }
 		if err := lookup(); err == nil {
@@ -282,12 +194,25 @@ func savePost(r context.Context, account *Account, source string, messages []byt
 		} else if err != sql.ErrNoRows {
 			return err
 		}
-		err := tx.QueryRowContext(ctx, `INSERT INTO posts(owner,source_url,description,preview,models,media_id,alt,original_url)
- SELECT identity,$2,$3,$4,$5,$6,$7,NULLIF($8,$2) FROM users WHERE identity=$1
- ON CONFLICT(owner,source_url) DO NOTHING RETURNING id`, owner, source, strings.TrimSpace(f.Description), string(messages), string(models), f.Media, f.Alt, f.URL).Scan(&id)
+		// The account lock serializes new posts. Reuse the ten-minute event window
+		// so deleting a post cannot reset the limit. Duplicate retries skip it.
+		bucket := codeHash("publish", owner)
+		var recent int
+		if e := tx.QueryRowContext(ctx, "SELECT count(*) FROM auth_events WHERE bucket=$1 AND stamp>clock_timestamp()-interval '10 minutes'", bucket).Scan(&recent); e != nil {
+			return e
+		}
+		if recent >= 5 {
+			return tooManyPosts
+		}
+		err := tx.QueryRowContext(ctx, `INSERT INTO posts(owner,source_url,description,models,media_id,alt,original_url)
+ SELECT identity,$2,$3,$4,$5,$6,NULLIF($7,$2) FROM users WHERE identity=$1
+ ON CONFLICT(owner,source_url) DO NOTHING RETURNING id`, owner, source, strings.TrimSpace(f.Description), string(models), f.Media, f.Alt, f.URL).Scan(&id)
 		if err == sql.ErrNoRows {
 			existing = true
 			return lookup()
+		}
+		if err == nil {
+			_, err = tx.ExecContext(ctx, "INSERT INTO auth_events(bucket) VALUES($1)", bucket)
 		}
 		return err
 	})

@@ -26,6 +26,7 @@ jobs:
                   package-manager-cache: false
             - run: npm ci
             - run: npm run check
+            - run: bash deploy/test-release
             - run: |
                   files=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
                   if [ -n "$files" ]; then echo "$files"; exit 1; fi
@@ -36,3 +37,4 @@ jobs:
             - run: npm run seed
             - run: npm run test:db
             - run: npm test
+            - run: node scripts/creator.mjs

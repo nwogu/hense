@@ -20,7 +20,7 @@ func deleteAccount(ctx context.Context, a *Account) error {
 		}
 		for _, q := range []string{
 			`DELETE FROM challenges WHERE payload->>'ID'=$1::text`,
-			`DELETE FROM previews WHERE owner=$1`,
+
 			// Post deletion cascades to its thread. Preserve other people's replies on surviving posts.
 			`DELETE FROM posts WHERE owner=$1`,
 			// Skip consecutive deleted replies but keep the closest surviving ancestor.

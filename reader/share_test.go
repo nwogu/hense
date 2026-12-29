@@ -56,7 +56,7 @@ func TestCardVisibility(t *testing.T) {
 	}
 	run("INSERT INTO users(identity,email,handle,name,bio) VALUES($1,'qa@example.test','tester','Alice','Old bio')", id)
 	run("INSERT INTO sources(url) VALUES($1)", source)
-	run("INSERT INTO posts(id,owner,source_url,description,preview) VALUES($1,$1,$2,'A public caption','[]')", id, source)
+	run("INSERT INTO posts(id,owner,source_url,description) VALUES($1,$1,$2,'A public caption')", id, source)
 	c, err := publicCard(ctx, "post", id)
 	if err != nil || c.Tool != "ChatGPT" || c.Text != "A public caption" {
 		t.Fatal(c, err)

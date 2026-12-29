@@ -15,7 +15,7 @@ docker run --rm -v "$release:/src" -w /src -v /opt/npmcache:/root/.npm node:24-a
   npm ci --no-audit --no-fund
   npm run types:check
   npm run build:ssr'
-docker run --rm --network none -v "$release:/srv:ro" -w /srv mcr.microsoft.com/playwright:v1.66.1-noble node --test scripts/claude.test.mjs scripts/codex.test.mjs scripts/transcript.test.mjs
+
 docker run --rm -v "$release:/src" -w /src -v /opt/gomod:/go/pkg/mod -v /opt/gocache:/root/.cache/go-build golang:1.27-alpine sh -ec '
   go test ./...
   go build -o .local/app .
@@ -37,7 +37,9 @@ git -C /opt/hense fetch -q origin main
 [[ $(git -C /opt/hense rev-parse FETCH_HEAD) == "$sha" ]] || { echo "Newer commit queued"; exit 1; }
 previous=$(readlink /opt/hense-current || true)
 activate() {
-  compose up -d --no-build --force-recreate --no-deps outbound media ssr inspector web || return 1
+  set -- media ssr web
+  if compose config --services | grep -qx inspector; then set -- outbound inspector "$@"; fi
+  compose up -d --no-build --force-recreate --no-deps --remove-orphans "$@" || return 1
   for i in {1..45}; do
     if curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/up >/dev/null 2>&1 &&
        curl -fsS -H 'Host: hense.social' --max-time 5 http://127.0.0.1:8097/ | grep -F 'build/assets' >/dev/null; then

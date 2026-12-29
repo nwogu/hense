@@ -11,7 +11,6 @@ esac
 mkdir -p .local storage/uploads
 docker compose build web
 docker compose up -d mail
-docker compose up -d --force-recreate inspector
 GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -o .local/app .
 GOOS=linux GOARCH=$arch CGO_ENABLED=0 go build -o .local/media ./cmd/media
 docker compose up -d --force-recreate media

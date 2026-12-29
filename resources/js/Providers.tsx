@@ -7,7 +7,7 @@ export function identify(link: string) {
     return registry.find((p) => new RegExp('^https://' + p.pattern + '$').test(source));
 }
 export function linkIssue(link: string) {
-    if (/\s/.test(link)) return 'Check the link and try again.';
+    if (/[\s\p{Cc}]/u.test(link)) return 'Check the link and try again.';
     if (new TextEncoder().encode(link).length > 4096) return 'This link is too long.';
     try {
         const suffix = link.slice(link.split(/[?#]/)[0].length);

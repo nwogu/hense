@@ -4,10 +4,6 @@ services:
     ports: !reset []
   mail:
     profiles: [local-only]
-  outbound:
-    restart: unless-stopped
-  inspector:
-    restart: unless-stopped
   ssr:
     restart: unless-stopped
   media:

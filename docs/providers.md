@@ -1,32 +1,26 @@
-# Conversation providers
+# Public chat links
 
-For supported shares, Hense checks the public path without query parameters or fragments. The full link stays on the post for signed-in readers. Extra parameters do not create a second post for the same author. Known credential, invitation and redirect parameters are rejected. Only share URLs intended for public use.
+Every post needs a supported HTTPS share URL. The composer detects the provider and suggests models. The server independently checks the URL format when publishing and again before redirecting a member. Hense never opens the provider page or reads its contents. A matching URL does not prove a chat exists or is public.
 
-Hense verifies links signed out and requires a conversation. It never accepts a title or a successful HTTP status as proof. It saves up to four text messages on publication. Apps and other interactive content remain at the source.
+| Provider | Recognized paths |
+| --- | --- |
+| ChatGPT and Codex | chatgpt.com/share/… and chatgpt.com/s/cx_… |
+| Claude and Grok | claude.ai/share/… and grok.com/share/… |
+| Gemini | gemini.google.com/share/…, share.gemini.google/… and g.co/gemini/share/… |
+| Perplexity | www.perplexity.ai/search/… and /session/… |
+| Cursor and v0 | cursor.com/s/… and v0.app or v0.dev chat paths |
+| Lovable, Replit and Bolt | lovable.dev/projects/…, replit.com/@user/project and bolt.new/~/… |
 
-- ChatGPT, Claude, Codex, Gemini, Grok, Perplexity and v0 have been checked with live public examples. Access can vary by provider, region and page layout.
-- Cursor public transcripts still need a live test with a working public link. Sign-in or human verification screens stop the import.
-- Lovable, Replit and Bolt have experimental checks that require readable message pairs. Published websites, project previews without a transcript and invitations are insufficient. No working public example has been established.
-- T3 Code guest sessions and discontinued OpenCode links are unsupported.
+For project links, authors must check that visitors can see the conversation. A running app alone is insufficient. Invitation and live session links do not qualify.
 
-Codex snapshots use chatgpt.com/s/cx_ links. Their public pages expose separate user bubbles and final answers. Hense keeps the first four visible messages in order, including consecutive prompts. It skips command output and file diffs. The local test uses a synthetic transcript so it can run without contacting a provider.
+## Adding a format
 
-Claude uses full Chromium in a virtual display inside the inspector. It opens a public share in a new signed-out browser and reads only the matching snapshot response. The reader requires an explicit public flag and a matching share ID, and skips tool output, reasoning and account metadata. Publication repeats the public check while keeping the saved preview unchanged. An access challenge stops the import. The CLI uses the same Docker display. The response format is undocumented and may change.
-
-The link rules are shared by the composer, Go server and isolated browser in reader/providers.json. After changing them, run npm run dev. The operator CLI uses the same inspector logic. Check public links only with permission.
-
-## Add a provider
-
-1. Find a public, read-only transcript you can open signed out. A live workspace, invitation or finished app alone is insufficient.
-2. Add the narrowest host and path pattern to [the registry](../reader/providers.json). Keep it compatible with Go, JavaScript and PostgreSQL. Declare only the asset hosts the reader needs.
-3. For ordinary pages, supply user and assistant selectors. For custom extraction, follow [the existing reader](../scripts/chat.mjs). Keep the outbound proxy and redirect checks in place. Stop on sign-in or a verification challenge.
-4. Add valid and invalid examples to [the Go tests](../reader/providers_test.go) and synthetic markup to [the browser tests](../scripts/transcript.test.mjs). Check ordering, missing answers, hidden content and the four-message limit. Keep real chats, tokens and cookies out of fixtures.
-5. Update the Explore list in [Feed.tsx](../resources/js/pages/Feed.tsx) when the integration is ready. Add a licensed icon and attribution if available. Rebuild and run [the checks](development.md#checks).
-
-For an optional manual check, run `node scripts/chat.mjs check 'SHARE_URL'` locally. Use `import` in place of `check` to create a local post. Keep provider support marked experimental until someone verifies a permitted live example.
+1. Add a narrow host and path pattern in [providers.json](../reader/providers.json). Use syntax shared by Go, JavaScript and PostgreSQL. Do not accept arbitrary hosts, credentials or private sessions.
+2. Add synthetic positive and negative examples to [providers_test.go](../reader/providers_test.go). Check both the composer and redirect, including query strings and fragments. Keep sensitive and redirect parameter rules in [private-params.txt](../reader/private-params.txt).
+3. Add a licensed icon and attribution, optional model suggestions and any Explore filter. Rebuild and run [the checks](development.md#checks).
 
 ## Model tags
 
-After a public chat is verified, select an optional suggestion or choose More models. Search by model name across providers. Choose up to three tags or click a selected tag to remove it. Hense does not infer a model from a chat URL.
+After pasting a supported link, select an optional suggestion or choose More models. Search by model name across providers. Choose up to three tags or click a selected tag to remove it. Hense does not infer a model from a chat URL.
 
-The composer loads a local list only when a preview is present. The server validates selections against that same list. To update it, run `npm run models:refresh` followed by `npm run dev`. This is a manual refresh. The script reads the [models.dev chat catalog](https://models.dev/api.json?type=chat), filters for text models from selected providers, removes duplicate names and preserves older tag labels for drafts. The catalog license is in reader/models.LICENSE. No drafts or chat URLs go to models.dev.
+The composer loads a local list once the link matches a supported format. The server validates selections against that same list. To update it, run `npm run models:refresh` followed by `npm run dev`. This is a manual refresh. The script reads the [models.dev chat catalog](https://models.dev/api.json?type=chat), filters for text models from selected providers, removes duplicate names and preserves older tag labels for drafts. The catalog license is in reader/models.LICENSE. No drafts or chat URLs go to models.dev.

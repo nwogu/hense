@@ -1,18 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { isShare } from './chat.mjs';
+
 const base = process.env.BASE || 'http://localhost:8097';
 const marker = randomUUID();
-const url = 'https://chatgpt.com/share/' + randomUUID();
-assert.ok(isShare(url));
-for (const link of [
-    url + '?token=x',
-    url.replace('.com', '.com.example'),
-    url.replace('https', 'http'),
-    'https://chatgpt.com/',
-])
-    assert.ok(!isShare(link));
+const url = 'https://chatgpt.com/share/' + marker;
 function sql(input) {
     return execFileSync(
         'docker',
@@ -21,17 +13,16 @@ function sql(input) {
     ).trim();
 }
 const id = sql(`BEGIN; INSERT INTO sources(url,checked_at) VALUES ('${url}',now()-interval '2 days');
-INSERT INTO posts(handle,source_url,original_url,description,preview) VALUES ('test','${url}','${url}?view=privateMarker#step-2','Preserved description','[{"role":"user","text":"${marker}"}]') RETURNING id; COMMIT;`);
+INSERT INTO posts(handle,source_url,original_url,description) VALUES ('test','${url}','${url}?view=privateMarker#step-2','Preserved description') RETURNING id; COMMIT;`);
 try {
     for (const visible of [true, false, true]) {
         sql(`UPDATE sources SET available=${visible} WHERE url='${url}'`);
         const html = await (await fetch(base + '/p/' + id)).text();
         assert.ok(html.includes('Preserved description'));
-        assert.equal(sql(`SELECT priority FROM sources WHERE url='${url}'`), 'f');
-        assert.equal(html.includes(marker), visible);
+        assert.ok(!html.includes(marker));
         assert.equal(html.includes(url), false);
         assert.ok(!html.includes('privateMarker'));
-        assert.equal(html.includes('View full chat'), visible);
+        assert.equal(html.includes('Open chat'), visible);
         const direct = await fetch(base + '/original/' + id, { redirect: 'manual' });
         assert.equal(direct.status, 401);
         assert.equal(direct.headers.get('location'), null);
@@ -42,9 +33,10 @@ try {
         const payload = await props.json();
         assert.equal(payload.props.posts[0].source, '');
         assert.equal(JSON.stringify(payload).includes(url), false);
-        assert.equal(html.includes('Original conversation unavailable'), !visible);
+        assert.equal(html.includes('Link unavailable'), !visible);
         const search = await (await fetch(base + '/explore?q=' + marker)).text();
-        assert.equal(search.includes('Preserved description'), visible);
+        assert.ok(!search.includes('Preserved description'));
+        assert.ok(!('messages' in payload.props.posts[0]));
     }
     const raw = async (path) => (await fetch(base + path)).text();
     const head = async (path) => (await raw(path)).split('</head>')[0];
@@ -66,7 +58,7 @@ try {
     assert.match(await head('/explore?q=' + marker), /noindex, follow/);
     assert.match(await head('/explore?tool=Codex'), /Explore Codex projects/);
     sql(`UPDATE posts SET description='' WHERE id='${id}'`);
-    assert.ok((await head('/p/' + id)).includes(marker));
+    assert.ok(!(await head('/p/' + id)).includes(marker));
     sql(`UPDATE sources SET available=false WHERE url='${url}'`);
     assert.ok(!(await head('/p/' + id)).includes(marker));
     sql(`UPDATE posts SET removed=true WHERE id='${id}'`);

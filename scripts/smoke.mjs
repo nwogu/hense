@@ -13,7 +13,7 @@ try {
         assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
         const repo = p.getByRole('link', { name: 'Open source on GitHub' });
         assert.equal(await repo.count(), width > 920 ? 1 : 0);
-        const href = await p.locator('article:has(.read) .permalink').first().getAttribute('href');
+        const href = await p.locator('article:has(.chat) .permalink').first().getAttribute('href');
         const card = p.locator(`article:has(.permalink[href="${href}"])`);
         assert.ok(
             await p
@@ -26,14 +26,11 @@ try {
         await p.getByRole('dialog', { name: 'Share post' }).waitFor();
         await p.keyboard.press('Escape');
         assert.equal(p.url(), base + '/');
-        await card.getByText('Read preview').click();
-        const count = await card.locator('.turn').count();
-        assert.ok(count >= 2 && count <= 4);
-        await card.locator('.turn').last().scrollIntoViewIfNeeded();
-        await card.getByText('Collapse').click();
-        assert.equal(await card.locator('.turn').count(), 0);
+        assert.ok(
+            await card.locator('.chat').evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientHeight >= 44),
+        );
         const link = await card.locator('.permalink').getAttribute('href');
-        await card.locator('.summary').click();
+        await card.locator('.postbody').click();
         await p.waitForURL(base + link);
         await p.reload();
         assert.equal(await p.locator('article').count(), 1);
@@ -54,7 +51,7 @@ try {
     }
     const p = await browser.newPage({ javaScriptEnabled: false });
     await p.goto(base);
-    await p.locator('article .summary').first().waitFor();
+    await p.locator('article .chat').first().waitFor();
     for (const path of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
         const link = p.locator(
             `head link[rel~="icon"][href^="${path}"], head link[rel="apple-touch-icon"][href^="${path}"]`,

@@ -67,7 +67,7 @@ func TestPublicSource(t *testing.T) {
 				t.Errorf("%s became %q", base+suffix, got)
 			}
 		}
-		for _, suffix := range []string{"?token=x", "?lang=en&ACCESS_%54oken=x", "#secret=1", "?apiKey=x", "?inviteCode=x", "?auth=x", "?session_id=x", "?sig=x", "?key=x", "?redirect=https%3A%2F%2Fexample.org", "?view=%zz", "?foo=a\r\nLocation:x", "/extra?view=1"} {
+		for _, suffix := range []string{"?token=x", "?lang=en&ACCESS_%54oken=x", "#secret=1", "?apiKey=x", "?inviteCode=x", "?auth=x", "?session_id=x", "?sig=x", "?key=x", "?redirect=https%3A%2F%2Fexample.org", "?view=%zz", "?view=%ff", "?view=\x00", "?foo=a\r\nLocation:x", "/extra?view=1"} {
 			if publicSource(base+suffix) != "" {
 				t.Errorf("accepted %s", base+suffix)
 			}

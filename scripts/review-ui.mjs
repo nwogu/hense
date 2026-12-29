@@ -28,7 +28,7 @@ export async function reviewUI(p, handle) {
     sql(`BEGIN;
  INSERT INTO users(identity,email,handle,name) VALUES ('${target}','${other}@example.test','${other}','River'),(gen_random_uuid(),'${noPosts}@example.test','${noPosts}','Lake');
  INSERT INTO sources(url) VALUES('${source}');
- INSERT INTO posts(id,owner,source_url,description,preview) VALUES('${id}','${target}','${source}','Claude ${tag}','[{"role":"user","text":"Hello"},{"role":"assistant","text":"World"}]'),('${own}','${viewer}','${source}','Own ${tag}','[]');
+ INSERT INTO posts(id,owner,source_url,description) VALUES('${id}','${target}','${source}','Claude ${tag}'),('${own}','${viewer}','${source}','Own ${tag}');
  UPDATE posts SET models='${JSON.stringify(tags)}' WHERE id='${own}';
  INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${own}','${viewer}','Test '||n FROM generate_series(1,42) n;
  INSERT INTO replies(id,post,author,body) VALUES('${reply}','${own}','${target}','New message ${tag}');
@@ -78,20 +78,20 @@ export async function reviewUI(p, handle) {
         await go('/explore?q=' + tag);
         assert.ok(await p.locator('.toolStrip').isVisible());
         const card = p.locator('article').filter({ hasText: 'Claude ' + tag });
-        await card.locator('.read').click();
+
         await card.locator('.commentsToggle').click();
         await card.locator('.permalink').click();
         await p.waitForURL('**/p/' + id);
         await btn('Back to feed').click();
-        await card.locator('.reading').waitFor();
+        await card.locator('a.chat').waitFor();
         await p.locator('.discussion').waitFor();
         assert.equal(p.url(), base + '/explore?q=' + tag);
         await go('/p/' + own);
-        assert.equal(await p.locator('.chat .read').count(), 0);
-        const compact = p.locator('.chat.linkOnly');
-        assert.deepEqual(await compact.locator('.tag').allTextContents(), tags);
+        const compact = p.locator('a.chat');
+        assert.equal(await compact.getAttribute('target'), '_blank');
+        assert.deepEqual(await compact.locator('.chatModels span').allTextContents(), tags);
         assert.ok(await compact.evaluate((card) => card.scrollWidth === card.clientWidth));
-        assert.equal(await p.locator('.chathead + .chatactions a.outside').getAttribute('href'), '/original/' + own);
+        assert.equal(await compact.getAttribute('href'), '/original/' + own);
         assert.equal(await p.locator('.response').count(), 40);
         await btn('Load more replies').click();
         await p.locator('.response').nth(43).waitFor();
@@ -105,18 +105,20 @@ export async function reviewUI(p, handle) {
         await p.getByText('New message ' + tag).click();
         await p.locator('#reply-' + reply).waitFor();
         await go('/p/' + id);
-        const fullChat = p.getByRole('link', { name: 'View full chat', exact: true });
+        const active = () => sql(`SELECT count(*) FROM reads WHERE member='${viewer}'`);
+        await p.request.get(base + '/original/' + own, { maxRedirects: 0 });
+        await p.request.get(base + '/original/' + id, { maxRedirects: 0, headers: { 'Sec-Purpose': 'prefetch' } });
+        assert.equal(active(), '0');
+        const fullChat = p.getByRole('link', { name: /Open chat/ });
         assert.equal(await fullChat.getAttribute('href'), '/original/' + id);
         const original = await p.request.get(base + '/original/' + id, { maxRedirects: 0 });
         assert.ok([302, 303].includes(original.status()), 'member redirect ' + original.status());
         assert.equal(original.headers().location, source);
         const exact = source + '?view=a%2Bb&lang=en&lang=fr#turn-3';
-        const preview = sql(
-            `INSERT INTO previews(owner,url,messages) VALUES ('${viewer}','${exact}','[]') RETURNING id`,
-        );
+        assert.equal(active(), '1');
         const publish = (url, models = []) =>
             p.evaluate(
-                async ({ preview, url, models }) => {
+                async ({ url, models }) => {
                     const csrf = JSON.parse(document.querySelector('[data-page]').textContent).props.csrf;
                     const response = await fetch('/write/publish', {
                         method: 'POST',
@@ -125,13 +127,20 @@ export async function reviewUI(p, handle) {
                             'Content-Type': 'application/json',
                             Accept: 'application/json',
                         },
-                        body: JSON.stringify({ preview, url, models }),
+                        body: JSON.stringify({ url, models }),
                     });
                     return response.json();
                 },
-                { preview, url, models },
+                { url, models },
             );
-        assert.equal((await publish(source + '?changed=1')).expired, true);
+        assert.deepEqual(await publish(source + '?changed=1'), { existing: true, id: own });
+        for (const invalid of [
+            '',
+            source + '?token=private',
+            source.replace('.com/', '.com.example/'),
+            source.replace('https', 'http'),
+        ])
+            assert.ok((await publish(invalid)).error);
         assert.equal((await publish(exact, [...tags, 'GPT-4o'])).error, 'Choose up to 3 model tags.');
         assert.deepEqual(await publish(exact, tags), { existing: true, id: own });
         sql(`UPDATE posts SET original_url='${exact}' WHERE id='${id}'`);

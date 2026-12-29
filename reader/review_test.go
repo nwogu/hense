@@ -3,14 +3,13 @@ package reader
 import (
 	"app/database/migrations"
 	"context"
-	"fmt"
+
 	"github.com/google/uuid"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/schedule"
 	"go.laravel.com/web"
-	"io"
-	"net/http"
+
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -106,23 +105,6 @@ func TestEmailBudget(t *testing.T) {
 	}
 }
 
-type inspectorStub struct {
-	body      string
-	status    int
-	canonical string
-	calls     int
-}
-
-func (s *inspectorStub) RoundTrip(req *http.Request) (*http.Response, error) {
-	s.calls++
-	if req.URL.Path != "/check" && req.URL.Path != "/preview" {
-		return nil, fmt.Errorf("unexpected inspector request")
-	}
-	h := http.Header{}
-	h.Set("X-Source", s.canonical)
-	return &http.Response{StatusCode: s.status, Header: h, Body: io.NopCloser(strings.NewReader(s.body))}, nil
-}
-
 func TestOnlyDailyCleanupScheduled(t *testing.T) {
 	s := schedule.New(schedule.Config{})
 	Schedule(context.Background(), s)
@@ -140,15 +122,8 @@ func TestSourceAndPublication(t *testing.T) {
 		}
 	}
 	short, long := "https://share.gemini.google/QAtest123", "https://gemini.google.com/share/test12345"
-	stub := &inspectorStub{"true", 200, long, 0}
-	old := http.DefaultClient
-	http.DefaultClient = &http.Client{Transport: stub}
-	defer func() { http.DefaultClient = old }()
-	for _, u := range []string{short, long} {
-		if _, e := inspect(ctx, u, "check"); e != nil {
-			t.Fatal(e)
-		}
-	}
+	// An existing alias is still respected, even though new links are never resolved remotely.
+	query("INSERT INTO sources(url,canonical) VALUES($1,$2)", short, long)
 	owner := uuid.NewString()
 	query("INSERT INTO users(identity,email,name) VALUES($1,'qa','Test')", owner)
 	account := &Account{ID: owner}
@@ -163,7 +138,7 @@ func TestSourceAndPublication(t *testing.T) {
 	results := make(chan outcome, 2)
 	for _, u := range []string{short, long} {
 		go func() {
-			id, existing, e := savePost(ctx, account, u, []byte(`[{"role":"user","text":"fixed"}]`), Form{URL: u + "?view=a%2Bb&lang=en#turn-2", Description: u, Models: []string{}})
+			id, existing, e := savePost(ctx, account, u, Form{URL: u + "?view=a%2Bb&lang=en#turn-2", Description: u, Models: []string{}})
 			results <- outcome{id, existing, e}
 		}()
 	}
@@ -175,57 +150,20 @@ func TestSourceAndPublication(t *testing.T) {
 	if err := d.QueryRowContext(ctx, "SELECT original_url,source_url FROM posts WHERE id=$1", a.id).Scan(&saved, &base); err != nil || saved != base+"?view=a%2Bb&lang=en#turn-2" {
 		t.Fatal(saved, base, err)
 	}
-	if id, existing, err := savePost(ctx, account, publicSource(base+"?lang=fr"), []byte("[]"), Form{URL: base + "?lang=fr", Models: []string{}}); err != nil || !existing || id != a.id {
+	if id, existing, err := savePost(ctx, account, publicSource(base+"?lang=fr"), Form{URL: base + "?lang=fr", Models: []string{}}); err != nil || !existing || id != a.id {
 		t.Fatal(id, existing, err)
 	}
-	query("INSERT INTO posts(handle,source_url,description,preview) VALUES('local',$1,'second','[]')", long)
-	stub.canonical = long + "other"
-	if _, e := inspect(ctx, short, "check"); e == nil {
-		t.Fatal("different destination accepted")
-	}
-	var destination string
-	if e := d.QueryRowContext(ctx, "SELECT canonical FROM sources WHERE url=$1", short).Scan(&destination); e != nil || destination != long {
-		t.Fatal("alias changed", e)
-	}
-	stub.canonical = ""
-	for _, step := range []struct {
-		status int
-		body   string
-	}{{422, ""}, {200, "false"}, {429, ""}} {
-		stub.status, stub.body = step.status, step.body
-		if _, e := inspect(ctx, base, "check"); e == nil {
-			t.Fatal("accepted unavailable chat", step)
-		}
-		var visible bool
-		if e := d.QueryRowContext(ctx, "SELECT count(*)=2 AND bool_and(available) FROM sources").Scan(&visible); e != nil || !visible {
-			t.Fatal("a later submission hid a published chat", step, e)
-		}
-	}
-	stub.status, stub.body = 200, "false"
-	if _, e := inspect(ctx, base, "preview"); e == nil {
-		t.Fatal("accepted a draft for a missing chat")
-	}
-	var visible bool
-	if e := d.QueryRowContext(ctx, "SELECT available FROM sources WHERE url=$1", base).Scan(&visible); e != nil || !visible {
-		t.Fatal("draft check hid an existing preview", e)
-	}
-	query("UPDATE sources SET checked_at=now()-interval '2 days'")
-	before := stub.calls
 	query("INSERT INTO sources(url,checked_at) VALUES('orphan',now()-interval '3 days')")
-	if e := cleanup(ctx); e != nil {
-		t.Fatal(e)
+	if err := cleanup(ctx); err != nil {
+		t.Fatal(err)
 	}
-	if stub.calls != before {
-		t.Fatal("cleanup contacted the provider")
-	}
-	var ok bool
-	if e := d.QueryRowContext(ctx, "SELECT (preview->0->>'text')='fixed' AND NOT EXISTS(SELECT FROM sources WHERE url='orphan') FROM posts WHERE owner=$1", owner).Scan(&ok); e != nil || !ok {
-		t.Fatal(e)
+	var kept bool
+	if err := d.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM posts WHERE id=$1) AND NOT EXISTS(SELECT FROM sources WHERE url='orphan')", a.id).Scan(&kept); err != nil || !kept {
+		t.Fatal(err)
 	}
 	query("UPDATE sources SET available=false WHERE url=$1", base)
-	stub.status, stub.body = 200, "true"
-	if _, err := inspect(ctx, base, "check"); err != hiddenSource || stub.calls != before {
-		t.Fatal("previously hidden source should stay private", err)
+	if _, _, err := savePost(ctx, account, base, Form{URL: base}); err != hiddenSource {
+		t.Fatal(err)
 	}
 }
 
@@ -275,7 +213,7 @@ func TestPublishChecksSessionAndModeration(t *testing.T) {
 		t.Fatal(e)
 	}
 	save := func() error {
-		_, _, e := savePost(ctx, a, source, []byte("[]"), Form{URL: source, Models: []string{}})
+		_, _, e := savePost(ctx, a, source, Form{URL: source, Models: []string{}})
 		return e
 	}
 	if _, e := d.ExecContext(ctx, "UPDATE users SET revision=gen_random_uuid()"); e != nil {
@@ -340,5 +278,121 @@ func TestRelationshipFollowsIdentity(t *testing.T) {
 	var ok bool
 	if e := d.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM blocks) AND NOT EXISTS(SELECT FROM follows)").Scan(&ok); e != nil || !ok {
 		t.Fatal("follow survived block", e)
+	}
+}
+
+func TestPublishAfterLegacySchemaRetirement(t *testing.T) {
+	ctx := testDB(t)
+	sql, err := os.ReadFile("../deploy/retire-previews.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := db.From(ctx)
+	for _, statement := range strings.Split(string(sql), ";") {
+		statement = strings.TrimSpace(statement)
+		if statement == "" || statement == "COMMIT" || strings.HasSuffix(statement, "BEGIN") {
+			continue
+		}
+		if _, err := d.ExecContext(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := (ClearLegacyChats{}).Run(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	a := &Account{}
+	if err := d.QueryRowContext(ctx, "INSERT INTO users(name,email) VALUES('member','m@test') RETURNING identity,revision").Scan(&a.ID, &a.Revision); err != nil {
+		t.Fatal(err)
+	}
+	const link = "https://cursor.com/s/example"
+	if _, _, err := savePost(ctx, a, link, Form{URL: link, Models: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRollbackCleanup(t *testing.T) {
+	ctx := testDB(t)
+	d := db.From(ctx)
+	a := &Account{}
+	if err := d.QueryRowContext(ctx, "INSERT INTO users(name,email) VALUES('member','m@test') RETURNING identity,revision").Scan(&a.ID, &a.Revision); err != nil {
+		t.Fatal(err)
+	}
+	const link = "https://cursor.com/s/example"
+	if _, _, err := savePost(ctx, a, link, Form{URL: link, Models: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	// The prior version can write another draft after an application rollback.
+	for range 2 {
+		for _, q := range []string{
+			"INSERT INTO previews(owner,url,messages) SELECT identity,'test','[]' FROM users",
+			"UPDATE posts SET preview='[{}]'",
+			"INSERT INTO guest_reads DEFAULT VALUES",
+		} {
+			if _, err := d.ExecContext(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := (ClearLegacyChats{}).Run(ctx, nil); err != nil {
+			t.Fatal(err)
+		}
+		var cleared bool
+		if err := d.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT FROM previews) AND NOT EXISTS(SELECT FROM guest_reads) AND EXISTS(SELECT FROM posts WHERE preview='[]')").Scan(&cleared); err != nil || !cleared {
+			t.Fatal(cleared, err)
+		}
+	}
+	if err := deleteAccount(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPublishingBudget(t *testing.T) {
+	ctx := testDB(t)
+	d := db.From(ctx)
+	member := func() *Account {
+		a := &Account{}
+		if err := d.QueryRowContext(ctx, "INSERT INTO users(name,email) VALUES('member',$1) RETURNING identity,revision", uuid.NewString()+"@test").Scan(&a.ID, &a.Revision); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	a := member()
+	post := func(a *Account, slug string) (bool, error) {
+		link := "https://cursor.com/s/" + slug
+		_, existing, err := savePost(ctx, a, link, Form{URL: link, Models: []string{}})
+		return existing, err
+	}
+	for _, slug := range []string{"first", "second", "third", "fourth"} {
+		if _, err := post(a, slug); err != nil {
+			t.Fatal(err)
+		}
+	}
+	results := make(chan error, 2)
+	for _, slug := range []string{"fifth", "sixth"} {
+		go func() { _, err := post(a, slug); results <- err }()
+	}
+	x, y := <-results, <-results
+	if !(x == nil && y == tooManyPosts || y == nil && x == tooManyPosts) {
+		t.Fatal(x, y)
+	}
+	if existing, err := post(a, "first"); !existing || err != nil {
+		t.Fatal(existing, err)
+	}
+	if _, err := post(member(), "seventh"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ExecContext(ctx, "DELETE FROM posts WHERE owner=$1", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := post(a, "eighth"); err != tooManyPosts {
+		t.Fatal(err)
+	}
+	if _, err := d.ExecContext(ctx, "UPDATE auth_events SET stamp=now()-interval '11 minutes'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := post(a, "eighth"); err != nil {
+		t.Fatal(err)
 	}
 }

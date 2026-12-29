@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
-import { isShare } from './chat.mjs';
-assert.ok(isShare(process.env.TEST_CHAT), 'Set TEST_CHAT to a public share you can reuse');
+const link = 'https://chatgpt.com/share/' + randomUUID() + '?lang=en#step-2';
 function fixture(video) {
     const buffer = execFileSync('docker', [
         'compose',
@@ -114,28 +113,8 @@ try {
     p.on('request', (r) => {
         if (r.url().endsWith('/write/preview')) checks++;
     });
-    await p.locator('input[type=url]').pressSequentially(process.env.TEST_CHAT, { delay: 12 });
-    assert.equal(checks, 0);
-    assert.equal(await p.getByText('Check link').count(), 0);
-    await p.locator('dialog .chat').waitFor({ timeout: 45000 });
-    assert.equal(checks, 1);
-    if (process.env.TEST_OPENING)
-        assert.ok((await p.locator('dialog .summary').innerText()).includes(process.env.TEST_OPENING));
-    const claude = new URL(process.env.TEST_CHAT).hostname === 'claude.ai';
-    if (claude) {
-        const preview = p.locator('dialog .chat');
-        await preview.getByText('Claude', { exact: true }).first().waitFor();
-        await preview.getByText('Read preview').click();
-        const turns = preview.locator('.turn');
-        assert.ok((await turns.count()) >= 2 && (await turns.count()) <= 4);
-        if (process.env.SHOTS) await preview.screenshot({ path: process.env.SHOTS + '/claude-preview.png' });
-        await preview.getByText('Collapse').click();
-    }
-    const model = claude
-        ? await p.locator('dialog .modelList button').first().innerText()
-        : process.env.TEST_CHAT.includes('gemini')
-          ? 'Gemini 3 Pro'
-          : 'GPT-5';
+    await p.locator('input[type=url]').fill(link);
+    const model = 'GPT-5';
     await click(model);
     await click('More models');
     await input('Search models', 'sonnet 4.6');
@@ -155,8 +134,7 @@ try {
     await p.evaluate(() => {
         const key = Object.keys(sessionStorage).find((k) => k.startsWith('hense.draft.'));
         const saved = JSON.parse(sessionStorage.getItem(key));
-        saved.preview.expires = Date.now() - 1;
-        sessionStorage.setItem(key, JSON.stringify(saved));
+        if ('preview' in saved) throw Error('Chat stored in draft');
     });
     await p.reload({ waitUntil: 'networkidle' });
     await click('New post');
@@ -166,10 +144,8 @@ try {
     await p.waitForFunction(() => !document.querySelector('dialog button[aria-label=Publish]')?.disabled, undefined, {
         timeout: 45000,
     });
-    assert.equal(checks, 2);
+    assert.equal(checks, 0);
     await click('Publish');
-    await p.keyboard.press('Escape');
-    assert.ok(await p.locator('dialog.editor').isVisible());
     await p.waitForURL('**/p/*', { timeout: 45000 });
     await p.locator('article video').waitFor();
     await p.locator('article').getByText('Claude Sonnet 4.6', { exact: true }).waitFor();
@@ -177,18 +153,33 @@ try {
     await p.locator('article video').evaluate((el) => el.play());
     const publicView = await browser.newPage();
     await publicView.goto(p.url(), { waitUntil: 'networkidle' });
-    if (claude) {
-        const chat = publicView.locator('article .chat');
-        assert.equal(await chat.locator('a.outside').count(), 0);
-        await chat.getByText('View full chat').waitFor();
-        await chat.getByText('Read preview').click();
-        assert.ok((await chat.locator('.turn').count()) >= 2);
-        console.log('CLAUDE PUBLIC PREVIEW OK');
-    }
+    await publicView.locator('button.chat').getByText('Open chat').waitFor();
+    assert.ok(!(await publicView.content()).includes(link));
+    const redirect = await p.request.get(await p.locator('a.chat').evaluate((el) => el.href), { maxRedirects: 0 });
+    assert.equal(redirect.headers().location, link);
     assert.ok(!(await publicView.content()).includes(email));
     assert.equal(await publicView.getByText('Delete', { exact: true }).count(), 0);
     console.log('VIDEO POST OK');
     const permanent = p.url();
+    await click('My profile');
+    await click('Edit profile');
+    await click('Sign out');
+    await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+    await p.goto(permanent, { waitUntil: 'networkidle' });
+    await p.locator('button.chat').click();
+    await click('Sign in with a passkey');
+    const resume = p.locator('.socialError a');
+    await resume.waitFor();
+    assert.ok(await resume.evaluate((el) => document.activeElement === el));
+    assert.equal(await resume.getAttribute('href'), '/original/' + permanent.split('/').pop());
+    await p.context().route('https://chatgpt.com/**', (r) => r.fulfill({ body: 'Synthetic destination' }));
+    const tab = p.context().waitForEvent('page');
+    await resume.click();
+    const dest = await tab;
+    await dest.waitForURL(link);
+    assert.equal(p.url(), permanent);
+    await dest.close();
+    console.log('Guest resumed the correct chat in a new tab');
     await click('My profile');
     await click('Edit profile');
     await input('Handle', handle + 'x');
@@ -226,7 +217,8 @@ try {
             input: `BEGIN;
  CREATE TEMP TABLE test_member AS SELECT identity FROM users WHERE email='${email}';
  DELETE FROM posts WHERE owner IN (SELECT identity FROM test_member);
- DELETE FROM previews WHERE owner IN (SELECT identity FROM test_member);
+ DELETE FROM sources WHERE url='${link.split('?')[0]}';
+
  DELETE FROM media WHERE owner IN (SELECT identity FROM test_member) RETURNING id::text||'.'||ext;
  DELETE FROM users WHERE identity IN (SELECT identity FROM test_member);
  COMMIT;`,

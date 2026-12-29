@@ -19,8 +19,7 @@ func cleanup(ctx context.Context) error {
 	for _, sql := range []string{
 		"DELETE FROM auth_events WHERE stamp<now()-interval '10 minutes'",
 		"DELETE FROM reads WHERE day<current_date-14",
-		"DELETE FROM previews WHERE created<now()-interval '30 minutes'",
-		"DELETE FROM sources s WHERE checked_at<now()-interval '24 hours' AND NOT EXISTS(SELECT FROM posts WHERE source_url=s.url) AND NOT EXISTS(SELECT FROM previews WHERE url=s.url)",
+		"DELETE FROM sources s WHERE checked_at<now()-interval '24 hours' AND NOT EXISTS(SELECT FROM posts WHERE source_url=s.url)",
 		"DELETE FROM challenges WHERE expires<now()",
 		"DELETE FROM codes WHERE issued<now()-interval '10 minutes'",
 	} {

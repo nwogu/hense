@@ -17,7 +17,6 @@ export default defineConfig(({ isSsrBuild }) => ({
             '**/*.md',
             'resources/views/**',
             'reader/models.json',
-            'scripts/chromium.json',
             'reader/emails/**',
             'compose*.yaml',
             '.github/workflows/production.yml',
