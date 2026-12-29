@@ -46,7 +46,8 @@ async function checkCounter(field, limit, shot) {
     await field.press('x');
     assert.equal((await field.inputValue()).length, limit);
     await field.fill('');
-    assert.equal(await counter.count(), 0);
+    await counter.waitFor({ state: 'detached' });
+    assert.equal(await field.inputValue(), '');
 }
 async function checkPasskeyChanges() {
     // Age only this temporary account's local session. Don't wait ten minutes in CI.
