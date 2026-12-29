@@ -23,7 +23,14 @@ func deleteAccount(ctx context.Context, a *Account) error {
 			`DELETE FROM previews WHERE owner=$1`,
 			// Post deletion cascades to its thread. Preserve other people's replies on surviving posts.
 			`DELETE FROM posts WHERE owner=$1`,
-			`UPDATE replies SET parent=NULL WHERE author<>$1 AND parent IN (SELECT id FROM replies WHERE author=$1)`,
+			// Skip consecutive deleted replies but keep the closest surviving ancestor.
+			`WITH RECURSIVE removed(id, ancestor) AS (
+                SELECT r.id,r.parent FROM replies r LEFT JOIN replies parent ON parent.id=r.parent
+                 WHERE r.author=$1 AND parent.author IS DISTINCT FROM $1
+                UNION ALL
+                SELECT r.id,m.ancestor FROM replies r JOIN removed m ON r.parent=m.id WHERE r.author=$1
+            )
+            UPDATE replies r SET parent=m.ancestor FROM removed m WHERE r.parent=m.id AND r.author<>$1`,
 			`DELETE FROM replies WHERE author=$1`,
 			// The existing cleanup job retries storage failures. Files stop being served at commit.
 			`WITH files AS (DELETE FROM media WHERE owner=$1 RETURNING id::text||'.'||ext AS name)

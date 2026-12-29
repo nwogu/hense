@@ -249,10 +249,24 @@ try {
     assert.equal(await post('keys'), 200);
     assert.equal(await post('reverify'), 422);
     assert.equal(await post('delete-account'), 422);
+    const ownDraft = await p.evaluate(() => {
+        const key = JSON.parse(document.querySelector('[data-page]').textContent).props.draftKey;
+        for (const suffix of [key, 'another-account', '']) {
+            sessionStorage.setItem('hense.draft.' + suffix, '{}');
+            sessionStorage.setItem('hense.replies.test.' + suffix + '.saved', '{}');
+        }
+        return key;
+    });
+    assert.ok(ownDraft);
     await click('Permanently delete account');
     await p.waitForURL('http://localhost:8097/');
     assert.equal((await p.request.get('http://localhost:8097/u/' + handle)).status(), 404);
     assert.equal(await post('keys'), 401);
+    const remaining = await p.evaluate(() => Object.keys(sessionStorage));
+    for (const suffix of [ownDraft, 'another-account', '']) {
+        assert.equal(remaining.includes('hense.draft.' + suffix), suffix !== ownDraft);
+        assert.equal(remaining.includes('hense.replies.test.' + suffix + '.saved'), suffix !== ownDraft);
+    }
     console.log('Passkey cancellation, challenge isolation and account deletion passed');
 } catch (e) {
     console.error(e.stack.slice(0, 550));

@@ -9,10 +9,11 @@ function Privacy() {
             </p>
             <h2>What happens to a shared chat?</h2>
             <p>
-                When you paste a link, Hense checks the public conversation with the provider and prepares a preview. We
-                save the link and up to four text messages when you publish. Signed-in members can open the original,
-                including any parts missing from the preview. Anyone who already has the public link may be able to open
-                it directly.
+                When you paste a link, Hense checks the conversation with the provider. A successful check temporarily
+                stores the link and up to four text messages, even if you discard the draft. The preview expires after
+                30 minutes and is cleared during daily cleanup. Publishing saves a separate copy with your post.
+                Signed-in members can open the original, including any parts missing from the preview. Anyone who
+                already has the public link may be able to open it directly.
             </p>
             <p>
                 The preview is a snapshot. Editing or unsharing the original doesn’t update or erase our copy. If we
@@ -46,14 +47,15 @@ function Privacy() {
             </p>
             <p>
                 Hetzner hosts Hense and stores files and backups. Cloudflare handles web traffic, including IP
-                addresses. Resend delivers account emails. When we check a link, the linked service receives a request
-                from Hense. Opening the original takes you to that service, where its privacy policy applies.
+                addresses. Resend delivers account emails. Cloudflare forwards messages you send to our contact address
+                to Gmail. When we check a link, the linked service receives a request from Hense. Opening the original
+                takes you to that service, where its privacy policy applies.
             </p>
             <h2>How long we keep data</h2>
             <p>
                 We keep your account and published content until you delete them or we remove them. Daily cleanup clears
-                expired verification records, temporary previews after 30 minutes, member preview activity older than 14
-                days and unused uploads older than seven days. File removal is retried if storage is unavailable.
+                expired verification records, member preview activity older than 14 days and unused uploads older than
+                seven days. File removal is retried if storage is unavailable.
             </p>
             <p>
                 When you delete your account, your profile, passkeys, posts, replies, likes and follows are removed from

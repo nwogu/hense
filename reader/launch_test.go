@@ -72,6 +72,10 @@ func TestDeleteAccount(t *testing.T) {
 	exec(`INSERT INTO replies(id,author,post,body) VALUES($1,$2,$3,'my reply')`, reply, a.ID, post)
 	exec(`INSERT INTO replies(id,parent,author,post,body) VALUES(gen_random_uuid(),$1,$2,$3,'keep this')`, reply, other, post)
 	exec(`INSERT INTO replies(id,author,post,body) SELECT gen_random_uuid(),$2,id,'thread' FROM posts WHERE owner=$1`, a.ID, other)
+	ancestor, middle, leaf := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	exec(`INSERT INTO replies(id,author,post,body,parent) VALUES
+ ($1,$2,$3,'ancestor',NULL),($4,$5,$3,'removed',$1),($6,$5,$3,'also removed',$4),
+ (gen_random_uuid(),$2,$3,'nested survivor',$6)`, ancestor, other, post, middle, a.ID, leaf)
 	exec(`INSERT INTO media(id,owner,ext) VALUES($1,$2,'jpg')`, file, a.ID)
 	exec(`INSERT INTO passkeys(account,id,credential) VALUES($1,'example','{}')`, a.ID)
 	exec(`INSERT INTO previews(owner,url,messages) VALUES($1,'test','[]')`, a.ID)
@@ -98,8 +102,8 @@ func TestDeleteAccount(t *testing.T) {
 	}
 	var ok bool
 	if err := d.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM users)=1 AND (SELECT count(*) FROM posts)=1 AND
- (SELECT count(*) FROM replies)=1 AND EXISTS(SELECT FROM visible_replies(NULL,$1) WHERE parent IS NULL AND body='keep this')
- AND EXISTS(SELECT FROM discarded_files WHERE name=$2)`, post, file+".jpg").Scan(&ok); err != nil || !ok {
+ (SELECT count(*) FROM replies)=3 AND EXISTS(SELECT FROM replies WHERE body='nested survivor' AND parent=$3) AND EXISTS(SELECT FROM visible_replies(NULL,$1) WHERE parent IS NULL AND body='keep this')
+ AND EXISTS(SELECT FROM discarded_files WHERE name=$2)`, post, file+".jpg", ancestor).Scan(&ok); err != nil || !ok {
 		t.Fatal("unexpected deletion result", err)
 	}
 }

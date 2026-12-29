@@ -642,8 +642,19 @@ export function Tools({
                                     const result = await api('auth/begin-delete');
                                     await verifyPasskey(result.reverify.publicKey, 'delete-account');
                                     try {
-                                        for (const key of Object.keys(sessionStorage))
-                                            if (key.startsWith('hense.')) sessionStorage.removeItem(key);
+                                        for (const key of ['hense.compose', 'hense.intent', 'hense.resume'])
+                                            sessionStorage.removeItem(key);
+                                        if (draftKey) {
+                                            sessionStorage.removeItem(storageKey);
+                                            for (const key of Object.keys(sessionStorage)) {
+                                                if (
+                                                    key.startsWith('hense.replies.') &&
+                                                    (key.endsWith('.' + draftKey) ||
+                                                        key.endsWith('.' + draftKey + '.saved'))
+                                                )
+                                                    sessionStorage.removeItem(key);
+                                            }
+                                        }
                                     } finally {
                                         location.replace('/');
                                     }
@@ -761,6 +772,10 @@ export function Tools({
                         </button>
                     </>
                 ) : null}
+                <small>
+                    Check the full chat for private details. Hense saves up to four messages as a public preview.
+                    Members can open the full chat.
+                </small>
                 <div className="posttools">
                     {!media ? (
                         <button
@@ -807,10 +822,6 @@ export function Tools({
                     )}
                 </div>
 
-                <small>
-                    Check the full chat for private details. Hense saves up to four messages as a public preview.
-                    Members can open the full chat.
-                </small>
                 {dirty && (
                     <div className="between">
                         <small>{stored ? '' : 'Draft could not be saved'}</small>

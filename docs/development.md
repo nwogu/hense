@@ -65,4 +65,4 @@ The creator test uses a virtual authenticator, a temporary local account, genera
 
 The local Privacy and Terms pages use a fictional operator and contact. For a live deployment, set `HENSE_OPERATOR` (public operator name and country) and `HENSE_CONTACT` (monitored public email) in the server environment. Review the policies against your hosting, retention, privacy and moderation practices before publishing them.
 
-Edit profile → Delete account requires a separate passkey verification. Deleting a member removes their posts and threads, detaches other members' replies below their deleted replies elsewhere, and queues their files for daily cleanup. Moderators need to hand over their role first. Account recovery and deletion do not delete the original conversation at its provider.
+Edit profile → Delete account requires a separate passkey verification. Deleting a member removes their posts and threads, keeps other members' replies under the nearest remaining ancestor elsewhere, and queues their files for daily cleanup. Moderators need to hand over their role first. Account recovery and deletion do not delete the original conversation at its provider.
