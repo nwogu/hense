@@ -50,7 +50,7 @@ test('unverified snapshots cannot be previewed or published', () => {
         for (const read of [true, false]) assert.throws(() => parseClaude({ ...share, ...patch }, 'abc', read));
     }
 });
-test('verification pages do not revoke a source, missing public links do', async () => {
+test('Claude distinguishes verification pages from missing public links', async () => {
     const url = 'https://claude.ai/share/abc';
     function page(status, contentType, outer = status) {
         const frame = {};

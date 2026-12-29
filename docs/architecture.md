@@ -17,7 +17,7 @@ Hense uses Laravel for Go, PostgreSQL and React with Inertia. The Go server hand
 1. The composer waits for typing to stop. Go validates the URL and sends only the public path to an isolated browser. The browser uses a restricted outbound proxy.
 2. After verification, the server saves a temporary preview for that account. The exact link must still match when the author publishes.
 3. Publishing checks access again and saves the fixed excerpt. Links to the same conversation count as one post per author. [Provider details](providers.md)
-4. Guests receive public text and previews. Signed-in clicks on `/original/{id}` check visibility and availability before redirecting. A confirmed unavailable source hides its excerpt and link while keeping the post.
+4. Guests receive public text and previews. Signed-in clicks on `/original/{id}` check local visibility and the destination format before redirecting. Hense does not periodically check published links. A failed submission of the same link leaves previous previews and links intact. Previously hidden sources remain hidden.
 5. Uploaded media goes through a separate service. Access checks run before file delivery. Local files stay under `storage/uploads`.
 
 ## Navigation and moderation
@@ -31,7 +31,7 @@ Use the menu on another member’s profile or post to report or block. Manage bl
 ### Local safeguards
 
 - Email verification allows five guesses per code. Rolling ten-minute budgets allow five sends and fifteen checks per address. The visitor IP has ten times those limits. Production Caddy overwrites X-Hense-IP with its immediate peer. Only when that peer is in the published Cloudflare ranges does Hense use CF-Connecting-IP. Keep the ranges in reader/limits.go aligned with https://www.cloudflare.com/ips/ and keep the origin app bound to loopback.
-- The scheduler claims one overdue source each minute. It prioritizes viewed links after 24 hours. Uncertain checks retry after one hour, four hours and then daily. A confirmed loss hides the imported preview and URL, keeping the post and discussion. Restoring access shows the saved preview. Existing short links join their canonical group on successful verification. Daily cleanup prunes unused links older than a day and retries failed file removals.
+- Existing short links join their canonical group on successful verification. Daily cleanup prunes unused links older than a day and retries failed file removals.
 - The browser is sandboxed. The local Docker profile in scripts/chromium.json adapts the [Moby default profile](https://github.com/moby/profiles/blob/main/seccomp/default.json) to permit clone, setns and unshare for Chromium. See scripts/chromium.LICENSE. Browser traffic uses a separate HTTPS tunnel restricted to provider hosts. Page downloads have a 32 MiB browser budget. The inspector handles two jobs at once. Uploads run one at a time in a separate container with no database credentials, external route or persistent storage.
 - Opening someone else’s conversation records a member and day, with no post ID or transcript. Guest opens are a daily total. After 14 complete days the following query counts returning readers for the previous two complete weeks.
 

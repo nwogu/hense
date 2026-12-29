@@ -166,7 +166,15 @@ async function verify() {
         assert.ok(html.includes('id="contact"') && html.includes('href="mailto:'));
         assert.ok(html.includes(path === 'privacy' ? 'href="/terms"' : 'href="/privacy"'));
         assert.ok(html.includes('up to four messages'));
-        assert.ok(html.includes(path === 'privacy' ? 'Your rights' : 'Community rules'));
+        if (path === 'privacy') {
+            const [sharing, retention] = html.split('<h2>How long do we keep information?</h2>');
+            assert.ok(sharing.includes('The preview stays public'));
+            assert.ok(!sharing.includes('30 minutes'));
+            assert.ok(retention.split('<h2>')[0].includes('Draft previews expire after 30 minutes'));
+            assert.ok(retention.includes('Your rights'));
+        } else {
+            assert.ok(html.includes('Community rules'));
+        }
     }
     await input('Email address', email);
     await click('Send code');
@@ -200,7 +208,7 @@ try {
     assert.equal(p.url(), original);
     console.log('New account returned to reply with draft intact');
     await click('New post');
-    await p.getByText(/Check the full chat for private details/).waitFor();
+    await p.getByText(/Check the full chat for private details.*even if you stop sharing the original/).waitFor();
     const field = p.locator('dialog input[type=url]');
     const link = 'https://cursor.com/s/abc123?view=a%2Bb&lang=en#turn-3';
     await field.fill(link + '?access_%74oken=private');

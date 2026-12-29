@@ -20,13 +20,14 @@ function sql(input) {
         { input, encoding: 'utf8' },
     ).trim();
 }
-const id = sql(`BEGIN; INSERT INTO sources(url) VALUES ('${url}');
+const id = sql(`BEGIN; INSERT INTO sources(url,checked_at) VALUES ('${url}',now()-interval '2 days');
 INSERT INTO posts(handle,source_url,original_url,description,preview) VALUES ('test','${url}','${url}?view=privateMarker#step-2','Preserved description','[{"role":"user","text":"${marker}"}]') RETURNING id; COMMIT;`);
 try {
     for (const visible of [true, false, true]) {
         sql(`UPDATE sources SET available=${visible} WHERE url='${url}'`);
         const html = await (await fetch(base + '/p/' + id)).text();
         assert.ok(html.includes('Preserved description'));
+        assert.equal(sql(`SELECT priority FROM sources WHERE url='${url}'`), 'f');
         assert.equal(html.includes(marker), visible);
         assert.equal(html.includes(url), false);
         assert.ok(!html.includes('privateMarker'));

@@ -164,13 +164,6 @@ func Show(r *web.Request) *web.Response {
 		last := posts[limit-1]
 		next = last.published.UTC().Format(time.RFC3339Nano) + "_" + last.ID
 	}
-	if len(posts) > 0 {
-		ids := make([]string, len(posts))
-		for i, p := range posts {
-			ids[i] = p.ID
-		}
-		_, _ = db.From(r).ExecContext(r, `UPDATE sources SET priority=true WHERE checked_at<now()-interval '1 day' AND NOT priority AND url IN (SELECT source_url FROM posts WHERE id=ANY(string_to_array($1,',')::uuid[]))`, strings.Join(ids, ","))
-	}
 	shareHead(r, profile, posts, tool)
 	var page any = posts
 	if after != "" {

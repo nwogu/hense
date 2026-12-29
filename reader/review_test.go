@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
+	"go.laravel.com/schedule"
 	"go.laravel.com/web"
 	"io"
 	"net/http"
@@ -114,12 +115,20 @@ type inspectorStub struct {
 
 func (s *inspectorStub) RoundTrip(req *http.Request) (*http.Response, error) {
 	s.calls++
-	if req.URL.Path != "/check" {
-		return nil, fmt.Errorf("unexpected preview refresh")
+	if req.URL.Path != "/check" && req.URL.Path != "/preview" {
+		return nil, fmt.Errorf("unexpected inspector request")
 	}
 	h := http.Header{}
 	h.Set("X-Source", s.canonical)
 	return &http.Response{StatusCode: s.status, Header: h, Body: io.NopCloser(strings.NewReader(s.body))}, nil
+}
+
+func TestOnlyDailyCleanupScheduled(t *testing.T) {
+	s := schedule.New(schedule.Config{})
+	Schedule(context.Background(), s)
+	if jobs := s.Tasks(); len(jobs) != 1 || jobs[0].Name != "remove-expired-drafts" {
+		t.Fatalf("unexpected scheduled tasks: %v", jobs)
+	}
 }
 
 func TestSourceAndPublication(t *testing.T) {
@@ -180,31 +189,43 @@ func TestSourceAndPublication(t *testing.T) {
 	}
 	stub.canonical = ""
 	for _, step := range []struct {
-		status  int
-		body    string
-		visible bool
-	}{{422, "", true}, {200, "false", false}, {429, "", false}, {200, "true", true}} {
-		stub.status = step.status
-		stub.body = step.body
-		query("UPDATE sources SET checked_at=now()-interval '2 days',retry_at=NULL")
-		before := stub.calls
-		for range 2 {
-			if e := recheck(ctx); e != nil {
-				t.Fatal(e)
-			}
+		status int
+		body   string
+	}{{422, ""}, {200, "false"}, {429, ""}} {
+		stub.status, stub.body = step.status, step.body
+		if _, e := inspect(ctx, base, "check"); e == nil {
+			t.Fatal("accepted unavailable chat", step)
 		}
-		var ok bool
-		if e := d.QueryRowContext(ctx, "SELECT count(*)=2 AND bool_and(available=$1) FROM sources", step.visible).Scan(&ok); e != nil || !ok || stub.calls != before+1 {
-			t.Fatal(step, e, ok, stub.calls-before)
+		var visible bool
+		if e := d.QueryRowContext(ctx, "SELECT count(*)=2 AND bool_and(available) FROM sources").Scan(&visible); e != nil || !visible {
+			t.Fatal("a later submission hid a published chat", step, e)
 		}
 	}
+	stub.status, stub.body = 200, "false"
+	if _, e := inspect(ctx, base, "preview"); e == nil {
+		t.Fatal("accepted a draft for a missing chat")
+	}
+	var visible bool
+	if e := d.QueryRowContext(ctx, "SELECT available FROM sources WHERE url=$1", base).Scan(&visible); e != nil || !visible {
+		t.Fatal("draft check hid an existing preview", e)
+	}
+	query("UPDATE sources SET checked_at=now()-interval '2 days'")
+	before := stub.calls
 	query("INSERT INTO sources(url,checked_at) VALUES('orphan',now()-interval '3 days')")
 	if e := cleanup(ctx); e != nil {
 		t.Fatal(e)
 	}
+	if stub.calls != before {
+		t.Fatal("cleanup contacted the provider")
+	}
 	var ok bool
 	if e := d.QueryRowContext(ctx, "SELECT (preview->0->>'text')='fixed' AND NOT EXISTS(SELECT FROM sources WHERE url='orphan') FROM posts WHERE owner=$1", owner).Scan(&ok); e != nil || !ok {
 		t.Fatal(e)
+	}
+	query("UPDATE sources SET available=false WHERE url=$1", base)
+	stub.status, stub.body = 200, "true"
+	if _, err := inspect(ctx, base, "check"); err != hiddenSource || stub.calls != before {
+		t.Fatal("previously hidden source should stay private", err)
 	}
 }
 

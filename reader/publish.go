@@ -22,18 +22,18 @@ var handlePattern = regexp.MustCompile("^[a-z0-9_]{3,24}$")
 
 var removedPost = errors.New("This post was removed by moderation. Your draft is still saved.")
 var staleAccount = errors.New("Your session changed. Sign in again before publishing.")
+var hiddenSource = errors.New("This link was previously hidden on Hense. Use a new public share link.")
 var busyReader = errors.New("reader busy")
 
 func inspect(r context.Context, source, mode string) (json.RawMessage, error) {
-	var started time.Time
-	if e := db.From(r).QueryRowContext(r, "SELECT clock_timestamp()").Scan(&started); e != nil {
-		return nil, e
-	}
 	ctx, cancel := context.WithTimeout(r, 40*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, "GET", "http://inspector:8080/"+mode+"?url="+url.QueryEscape(source), nil)
 	var known string
-	if err := db.From(r).QueryRowContext(r, "SELECT coalesce(canonical,'') FROM sources WHERE url=$1", source).Scan(&known); err != nil && err != sql.ErrNoRows {
+	var available bool
+	if err := db.From(r).QueryRowContext(r, "SELECT coalesce(canonical,''),available FROM sources WHERE url=$1", source).Scan(&known, &available); err == nil && !available {
+		return nil, hiddenSource
+	} else if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
 	if known != "" {
@@ -54,47 +54,25 @@ func inspect(r context.Context, source, mode string) (json.RawMessage, error) {
 	if e != nil || !json.Valid(b) {
 		return nil, fmt.Errorf("invalid response")
 	}
-	valid := string(b) != "false"
-	if valid && ((mode == "preview" && b[0] != '[') || (mode == "check" && string(b) != "true")) {
+	if string(b) == "false" {
+		return nil, fmt.Errorf("unavailable source")
+	}
+	if (mode == "preview" && b[0] != '[') || (mode == "check" && string(b) != "true") {
 		return nil, fmt.Errorf("unexpected response")
 	}
-	// A slow response must never undo a newer access decision.
-	var recorded bool
 	canonical := res.Header.Get("X-Source")
 	if canonical != "" && (providerName(canonical) == "" || providerName(canonical) != providerName(source)) {
 		return nil, fmt.Errorf("unexpected provider")
 	}
-	e = db.Transaction(r, func(ctx context.Context) error {
-		tx := db.From(ctx)
-		// Serialize decisions across aliases. An unresolved failure uses the last known identity.
-		if _, e := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(318122)"); e != nil {
-			return e
-		}
-		if canonical != "" {
-			var changed bool
-			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT FROM sources WHERE url=$1 AND canonical IS NOT NULL AND canonical<>$2)", source, canonical).Scan(&changed); err != nil {
-				return err
-			}
-			if changed {
-				return fmt.Errorf("share destination changed")
-			}
-		}
-		if _, e := tx.ExecContext(ctx, `INSERT INTO sources(url,canonical,available,observed_at) VALUES($1,nullif($2,''),$3,$4)
- ON CONFLICT(url) DO UPDATE SET canonical=coalesce(sources.canonical,excluded.canonical)
- WHERE sources.observed_at<excluded.observed_at`, source, canonical, valid, started); e != nil {
-			return e
-		}
-		if _, e := tx.ExecContext(ctx, `WITH related AS (SELECT coalesce(canonical,url) k FROM sources WHERE url=$1),
- latest AS (SELECT available,observed_at FROM sources,related WHERE coalesce(canonical,url)=k UNION ALL SELECT $2::boolean,$3::timestamptz),
- decision AS (SELECT * FROM latest ORDER BY observed_at DESC LIMIT 1)
- UPDATE sources s SET available=d.available,observed_at=d.observed_at,checked_at=greatest(s.checked_at,d.observed_at),priority=false,retry_at=NULL,failures=0
- FROM decision d,related WHERE coalesce(s.canonical,s.url)=k AND s.observed_at<=d.observed_at`, source, valid, started); e != nil {
-			return e
-		}
-		return tx.QueryRowContext(ctx, "SELECT available FROM sources WHERE url=$1", source).Scan(&recorded)
-	})
-	if e != nil || !valid || !recorded {
-		return nil, fmt.Errorf("unavailable source")
+	// Verify this submission only. Never change the visibility of earlier posts.
+	result, e := db.From(r).ExecContext(r, `INSERT INTO sources(url,canonical) VALUES($1,nullif($2,''))
+ ON CONFLICT(url) DO UPDATE SET canonical=coalesce(sources.canonical,excluded.canonical),checked_at=now()
+ WHERE sources.available AND (sources.canonical IS NULL OR excluded.canonical IS NULL OR sources.canonical=excluded.canonical)`, source, canonical)
+	if e != nil {
+		return nil, e
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return nil, fmt.Errorf("source hidden or destination changed")
 	}
 	return b, nil
 }
@@ -150,6 +128,9 @@ func Write(r *web.Request) *web.Response {
 		}
 		b, e := inspect(r, source, "preview")
 		if e != nil {
+			if e == hiddenSource {
+				return fail(e.Error())
+			}
 			if e == busyReader {
 				return fail("All readers are busy. Try again shortly.")
 			}
@@ -198,6 +179,9 @@ func Write(r *web.Request) *web.Response {
 			return web.JSON(M{"id": found, "existing": true})
 		}
 		check, e := inspect(r, source, "check")
+		if e == hiddenSource {
+			return fail(e.Error())
+		}
 		if e == busyReader {
 			return fail("All readers are busy. Try publishing again shortly.")
 		}
