@@ -13,8 +13,9 @@ const id = randomUUID(),
     url = 'https://chatgpt.com/share/' + randomUUID(),
     base = 'http://localhost:8097';
 const b = await chromium.launch();
+const previous = db('SELECT allow_guests::int FROM chat_access');
 try {
-    db(`BEGIN;INSERT INTO users(identity,email,handle,name) VALUES('${u}','${tag}@example.test','${tag}','Reader');
+    db(`BEGIN;UPDATE chat_access SET allow_guests=false;INSERT INTO users(identity,email,handle,name) VALUES('${u}','${tag}@example.test','${tag}','Reader');
 INSERT INTO sources(url) VALUES('${url}');INSERT INTO posts(id,owner,source_url,description) VALUES('${id}','${u}','${url}','${tag}');
 INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${id}','${u}','Reply '||n FROM generate_series(1,65)n;COMMIT;`);
     for (const native of [true, false]) {
@@ -49,6 +50,6 @@ INSERT INTO replies(id,post,author,body) SELECT gen_random_uuid(),'${id}','${u}'
 } finally {
     await b.close();
     db(
-        `BEGIN;DELETE FROM posts WHERE id='${id}'; DELETE FROM users WHERE identity='${u}';DELETE FROM sources WHERE url='${url}';COMMIT;`,
+        `BEGIN;UPDATE chat_access SET allow_guests=${previous}::boolean;DELETE FROM posts WHERE id='${id}'; DELETE FROM users WHERE identity='${u}';DELETE FROM sources WHERE url='${url}';COMMIT;`,
     );
 }

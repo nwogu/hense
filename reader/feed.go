@@ -125,6 +125,7 @@ func Show(r *web.Request) *web.Response {
 	if n, e := strconv.Atoi(r.Header.Get("X-Restore-Posts")); e == nil && n > 25 && n <= 250 {
 		limit = n
 	}
+	canOpen := me != nil || guestChats(r)
 	rows, err := db.From(r).QueryContext(r, feed, id, term, handle, owner, before, cursor, r.URL.Path, providerSearch(term), providerSearch(tool), limit+1)
 	if err != nil {
 		log.Print(err)
@@ -144,7 +145,7 @@ func Show(r *web.Request) *web.Response {
 		} else {
 			p.Provider = providerName(p.Provider)
 		}
-		if !p.Demo && p.Available && me != nil && p.Provider != "" {
+		if !p.Demo && p.Available && canOpen && p.Provider != "" {
 			p.Source = "/original/" + p.ID
 		}
 		posts = append(posts, p)
@@ -176,19 +177,27 @@ func draftKey(owner string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte("draft:"+owner)))
 }
 
-// Resolve the external destination only on an authenticated click.
+// A missing setting never enables guest access.
+func guestChats(r *web.Request) bool {
+	var enabled bool
+	return db.From(r).QueryRowContext(r, "SELECT allow_guests FROM chat_access").Scan(&enabled) == nil && enabled
+}
+
 func Original(r *web.Request) *web.Response {
 	me := current(r)
-	if me == nil {
+	var viewer any
+	if me != nil {
+		viewer = me.ID
+	} else if !guestChats(r) {
 		return web.Abort(401)
 	}
 	var other bool
 	var dest, source string
-	err := db.From(r).QueryRowContext(r, `SELECT coalesce(p.original_url,s.url),s.url,p.owner IS DISTINCT FROM $1::uuid FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, me.ID, r.PathValue("id")).Scan(&dest, &source, &other)
+	err := db.From(r).QueryRowContext(r, `SELECT coalesce(p.original_url,s.url),s.url,p.owner IS DISTINCT FROM $1::uuid FROM visible_posts($1) p JOIN sources s ON s.url=p.source_url WHERE p.id::text=$2 AND s.available`, viewer, r.PathValue("id")).Scan(&dest, &source, &other)
 	if clean := publicSource(dest); err != nil || clean == "" || clean != publicSource(source) {
 		return web.Abort(404)
 	}
-	if other && r.Method == "GET" && r.Header.Get("Sec-Purpose") == "" && r.Header.Get("Purpose") == "" {
+	if me != nil && other && r.Method == "GET" && r.Header.Get("Sec-Purpose") == "" && r.Header.Get("Purpose") == "" {
 		// Count active members once per day without storing which chat they opened.
 		_, _ = db.From(r).ExecContext(r, "INSERT INTO reads(member) VALUES($1) ON CONFLICT DO NOTHING", me.ID)
 	}

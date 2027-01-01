@@ -19,8 +19,8 @@ function Privacy() {
                 copy of it.
             </p>
             <p>
-                Signed-in members can open the chat on the AI service’s site. Anyone with the public link may also open
-                it directly. Check the entire chat and the link for private details before sharing.
+                Anyone with the public link can open the chat on the AI service’s site. Check the entire chat and the
+                link for private details before sharing.
             </p>
             <p>
                 Changing or deleting the original chat won’t change your post or attachments. You can delete your post
@@ -37,8 +37,8 @@ function Privacy() {
                 account. If you email us, we receive your address and message.
             </p>
             <p>
-                We record the days you open another member’s chat link. This record doesn’t identify the chat. We use it
-                along with posts and replies to measure activity.
+                When you’re signed in, we record the days you open another member’s chat link. This record doesn’t
+                identify the chat. We use it along with posts and replies to measure activity.
             </p>
             <p>
                 We use your IP address and email to prevent abuse. Essential cookies keep you signed in and protect your
@@ -116,8 +116,8 @@ function Terms() {
             </p>
             <h2>Sharing AI conversations</h2>
             <p>
-                Each post needs a public link to an AI conversation. Anyone can see your post and attachments. Signed-in
-                members can open the chat on the AI service’s site.
+                Each post needs a public link to an AI conversation. Anyone can see your post and attachments. Anyone
+                with the link can open the chat on the AI service’s site.
             </p>
             <p>
                 Check the entire chat and any attachments before posting. Remove passwords, confidential work and
@@ -193,7 +193,7 @@ export default function Policy({ title, privacy, operator, contact }: Props) {
             </a>
             <h1>{title}</h1>
             <p>
-                Last updated <time dateTime="2026-12-29">29 December 2026</time>
+                Last updated <time dateTime="2027-01-01">1 January 2027</time>
             </p>
             {privacy ? <Privacy /> : <Terms />}
             <h2 id="contact">Contact</h2>

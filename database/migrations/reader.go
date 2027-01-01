@@ -138,3 +138,16 @@ func chatLinks(ctx context.Context) error {
 	_, err := db.From(ctx).ExecContext(ctx, "ALTER TABLE posts ALTER COLUMN preview SET DEFAULT '[]'::jsonb")
 	return err
 }
+
+func chatAccess(ctx context.Context) error {
+	_, err := db.From(ctx).ExecContext(ctx, `CREATE TABLE chat_access (
+		id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+		singleton boolean UNIQUE NOT NULL DEFAULT true CHECK (singleton),
+		allow_guests boolean NOT NULL DEFAULT true
+	)`)
+	if err != nil {
+		return err
+	}
+	_, err = db.From(ctx).ExecContext(ctx, "INSERT INTO chat_access DEFAULT VALUES")
+	return err
+}

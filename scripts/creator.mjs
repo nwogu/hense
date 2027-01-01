@@ -153,7 +153,15 @@ try {
     await p.locator('article video').evaluate((el) => el.play());
     const publicView = await browser.newPage();
     await publicView.goto(p.url(), { waitUntil: 'networkidle' });
-    await publicView.locator('button.chat').getByText('Open chat').waitFor();
+    const publicCard = publicView.locator('a.chat');
+    await publicCard.getByText('Open chat').waitFor();
+    await publicView.context().route('https://chatgpt.com/**', (r) => r.fulfill({ body: 'Synthetic destination' }));
+    const popup = publicView.waitForEvent('popup');
+    await publicCard.click();
+    const guestChat = await popup;
+    await guestChat.waitForURL(link);
+    await guestChat.close();
+    assert.equal(publicView.url(), p.url());
     assert.ok(!(await publicView.content()).includes(link));
     const redirect = await p.request.get(await p.locator('a.chat').evaluate((el) => el.href), { maxRedirects: 0 });
     assert.equal(redirect.headers().location, link);
@@ -166,19 +174,39 @@ try {
     await click('Sign out');
     await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
     await p.goto(permanent, { waitUntil: 'networkidle' });
-    await p.locator('button.chat').click();
-    await click('Sign in with a passkey');
-    const resume = p.locator('.socialError a');
-    await resume.waitFor();
-    assert.ok(await resume.evaluate((el) => document.activeElement === el));
-    assert.equal(await resume.getAttribute('href'), '/original/' + permanent.split('/').pop());
-    await p.context().route('https://chatgpt.com/**', (r) => r.fulfill({ body: 'Synthetic destination' }));
-    const tab = p.context().waitForEvent('page');
-    await resume.click();
-    const dest = await tab;
-    await dest.waitForURL(link);
-    assert.equal(p.url(), permanent);
-    await dest.close();
+    const access = (value) =>
+        execFileSync('docker', [
+            'compose',
+            'exec',
+            '-T',
+            'db',
+            'psql',
+            '-U',
+            'hense',
+            '-v',
+            'ON_ERROR_STOP=1',
+            '-c',
+            'UPDATE chat_access SET allow_guests=' + value,
+        ]);
+    access(false);
+    try {
+        await p.reload({ waitUntil: 'networkidle' });
+        await p.locator('button.chat').click();
+        await click('Sign in with a passkey');
+        const resume = p.locator('.socialError a');
+        await resume.waitFor();
+        assert.ok(await resume.evaluate((el) => document.activeElement === el));
+        assert.equal(await resume.getAttribute('href'), '/original/' + permanent.split('/').pop());
+        await p.context().route('https://chatgpt.com/**', (r) => r.fulfill({ body: 'Synthetic destination' }));
+        const tab = p.context().waitForEvent('page');
+        await resume.click();
+        const dest = await tab;
+        await dest.waitForURL(link);
+        assert.equal(p.url(), permanent);
+        await dest.close();
+    } finally {
+        access(true);
+    }
     console.log('Guest resumed the correct chat in a new tab');
     await click('My profile');
     await click('Edit profile');
