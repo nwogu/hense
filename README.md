@@ -12,7 +12,7 @@ Hense is an open-source social platform where people share what they built, solv
 
 ![Hense timeline showing a fictional Codex post about building a subtitle extension](docs/timeline.png)
 
-Browse without an account. Sign in and tap a conversation card to open the chat in a new tab. Add a photo or video, tag the models you used and discuss the result in threaded replies. Like counts are public. The people who liked a post and follower counts stay private.
+Browse without an account. Tap a conversation card to open the chat in a new tab. Add a photo or video, tag the models you used and discuss the result in threaded replies. Like counts are public. The people who liked a post and follower counts stay private.
 
 ## Run locally
 

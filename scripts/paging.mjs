@@ -28,7 +28,7 @@ try {
     const ids = await p.locator('article .permalink').evaluateAll((nodes) => nodes.map((n) => n.href));
     assert.equal(new Set(ids).size, 27);
     assert.equal(await p.getByText('Load more').count(), 0);
-    assert.equal(await p.locator('article button.chat .chatOpen').count(), 27);
+    assert.equal(await p.locator('article a.chat .chatOpen').count(), 27);
     console.log('Paging, tied timestamps and source-only cards passed');
 } finally {
     sql(

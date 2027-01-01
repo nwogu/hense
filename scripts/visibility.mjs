@@ -24,19 +24,29 @@ try {
         assert.ok(!html.includes('privateMarker'));
         assert.equal(html.includes('Open chat'), visible);
         const direct = await fetch(base + '/original/' + id, { redirect: 'manual' });
-        assert.equal(direct.status, 401);
-        assert.equal(direct.headers.get('location'), null);
+        assert.equal(direct.status, visible ? 302 : 404);
+        assert.equal(direct.headers.get('location'), visible ? url + '?view=privateMarker#step-2' : null);
+        if (visible) assert.equal(direct.headers.get('referrer-policy'), 'no-referrer');
         const props = await fetch(base + '/p/' + id, {
             headers: { 'X-Inertia': 'true', 'X-Inertia-Version': html.match(/"version":"([^"]+)"/)[1] },
         });
         assert.equal(props.status, 200);
         const payload = await props.json();
-        assert.equal(payload.props.posts[0].source, '');
+        assert.equal(payload.props.posts[0].source, visible ? '/original/' + id : '');
         assert.equal(JSON.stringify(payload).includes(url), false);
         assert.equal(html.includes('Link unavailable'), !visible);
         const search = await (await fetch(base + '/explore?q=' + marker)).text();
         assert.ok(!search.includes('Preserved description'));
         assert.ok(!('messages' in payload.props.posts[0]));
+    }
+    try {
+        sql('UPDATE chat_access SET allow_guests=false');
+        const blocked = await fetch(base + '/original/' + id, { redirect: 'manual' });
+        assert.equal(blocked.status, 401);
+        assert.equal(blocked.headers.get('location'), null);
+        assert.ok(!(await (await fetch(base + '/p/' + id)).text()).includes('/original/' + id));
+    } finally {
+        sql('UPDATE chat_access SET allow_guests=true');
     }
     const raw = async (path) => (await fetch(base + path)).text();
     const head = async (path) => (await raw(path)).split('</head>')[0];
